@@ -17,6 +17,7 @@
     panel.append(teks, geser, tombol);
 
     function terapkan() {
+      K.jam = jam;
       const i = fase.findIndex(f => f[0] > jam), p = fase[i - 1], q = fase[i];
       const t = (jam - p[0]) / (q[0] - p[0]);
       scene.background.set(p[1]).lerp(a.set(q[1]), t);

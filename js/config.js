@@ -67,3 +67,13 @@ Kota.config.tebakan = {
   tertiary: 'aspal', residential: 'aspal', living_street: 'paving',
   service: 'paving', pedestrian: 'paving', path: 'tanah',
 };
+
+// ---- kendaraan ----
+// kecepatan m/detik; jalan = jenis jalan yang boleh dilewati
+Kota.config.kendaraan = {
+  motor:  { jumlah: 110, kecepatan: 7, jalan: ['tertiary', 'residential', 'living_street', 'service'], warna: [0xc0392b, 0x2255aa, 0x333333, 0xdddddd] },
+  mobil:  { jumlah: 30, kecepatan: 8, jalan: ['tertiary', 'residential', 'service'], warna: [0xeeeeee, 0x999ea3, 0x2b2b2b, 0x8c1f1f] },
+  angkot: { jumlah: 12, kecepatan: 6, jalan: ['tertiary', 'residential'], warna: [0x2e9e5b, 0x2f7fc1] },
+  becak:  { jumlah: 14, kecepatan: 2.2, jalan: ['residential', 'living_street'], warna: [0xf0a020, 0x2e8b57, 0xc0392b] },
+};
+Kota.perbarui = []; // fungsi(dt) yang dipanggil tiap frame

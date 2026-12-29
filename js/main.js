@@ -35,6 +35,6 @@
   const jam = new THREE.Clock();
   renderer.setAnimationLoop(() => {
     const dt = Math.min(jam.getDelta(), 0.1);
-    update(dt); waktu(dt); renderer.render(scene, camera);
+    update(dt); waktu(dt); K.perbarui.forEach(f => f(dt)); renderer.render(scene, camera);
   });
 })(window.Kota);
