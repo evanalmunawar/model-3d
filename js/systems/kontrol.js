@@ -4,6 +4,7 @@
     const tombol = {}, jari = new Map();
     const atur = m => {
       mode = m;
+      if (m === 'jalan') ({ x, z } = K.jalanTerdekat(x, z));
       pitch = m === 'atas' ? -1.1 : 0;
       document.getElementById('pad').style.display = m === 'jalan' ? 'grid' : 'none';
       document.getElementById('mode').textContent = m === 'atas' ? 'Mode jalan kaki' : 'Mode lihat atas';
@@ -54,8 +55,16 @@
       const samping = (tombol.KeyD || tombol.ArrowRight ? 1 : 0) - (tombol.KeyA || tombol.ArrowLeft ? 1 : 0);
       const laju = (mode === 'atas' ? jarak * 0.7 : K.config.kecepatanJalan)
         * (tombol.ShiftLeft || tombol.ShiftRight ? 3 : 1) * dt;
-      x += (samping * Math.cos(yaw) - maju * Math.sin(yaw)) * laju;
-      z += (-samping * Math.sin(yaw) - maju * Math.cos(yaw)) * laju;
+      const gx = (samping * Math.cos(yaw) - maju * Math.sin(yaw)) * laju;
+      const gz = (-samping * Math.sin(yaw) - maju * Math.cos(yaw)) * laju;
+      if (mode === 'atas') { x += gx; z += gz; }
+      else { // langkah kecil & per sumbu: tidak tembus, tapi bisa menyusur tembok
+        const n = Math.ceil(laju / 0.25) || 1;
+        for (let i = 0; i < n; i++) {
+          if (!K.tabrak(x + gx / n, z)) x += gx / n;
+          if (!K.tabrak(x, z + gz / n)) z += gz / n;
+        }
+      }
       camera.rotation.set(pitch, yaw, 0);
       camera.position.set(x, K.config.tinggiMata, z);
       if (mode === 'atas') camera.translateZ(jarak);

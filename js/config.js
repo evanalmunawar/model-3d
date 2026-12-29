@@ -15,3 +15,12 @@ Kota.config = {
   tinggiMata: 1.7,
   kecepatanJalan: 8, // m/detik (Shift = 3x)
 };
+
+// ---- tampilan 3D ----
+Object.assign(Kota.config, {
+  latar: 0xbfdcef, tanah: 0x8fa876, aspal: 0x4a4d52, gang: 0x8d8b86, air: 0x4d93b0,
+  tinggiLantai: 3.2,
+  dinding: [0xf2ede3, 0xe8d5b5, 0xd9e4dd, 0xf0c9b0, 0xc9d8e8, 0xf5e6a8, 0xd8d3cc],
+  atapGenteng: [0xb4532f, 0x9c4228, 0xc4683d, 0x7d4a38, 0x55606b],
+  atapDatar: 0x9a9da0,
+});

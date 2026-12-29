@@ -3,14 +3,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Layout Kota 3D</title>
 <style>
-html,body{margin:0;height:100%;overflow:hidden;background:#10273f;color:#e8f1f8;font:14px system-ui,sans-serif}
+html,body{margin:0;height:100%;overflow:hidden;background:#10273f;color:#fff;font:14px system-ui,sans-serif}
 canvas{display:block;touch-action:none}
 #panel{position:fixed;top:10px;left:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 button,label{background:#1b3b5c;color:inherit;border:1px solid #5d86ab;border-radius:4px;padding:6px 10px;font:inherit}
-#info{position:fixed;left:10px;bottom:10px;right:160px}
+#info{text-shadow:0 1px 3px #000;position:fixed;left:10px;bottom:10px;right:160px}
 #pad{position:fixed;right:10px;bottom:10px;display:none;grid-template-columns:repeat(3,44px);gap:4px}
 #pad button{height:44px;touch-action:none;user-select:none}
-#kredit{position:fixed;right:10px;top:56px;font-size:11px;opacity:.7}
+#kredit{text-shadow:0 1px 3px #000;position:fixed;right:10px;top:56px;font-size:11px;opacity:.7}
 </style></head><body>
 <div id="panel"><button id="mode">Mode jalan kaki</button><button id="reset">Kembali ke tengah</button></div>
 <div id="kredit">© OpenStreetMap contributors</div>
@@ -20,6 +20,7 @@ button,label{background:#1b3b5c;color:inherit;border:1px solid #5d86ab;border-ra
 <script src="data/kota.js"></script>
 <script src="js/config.js"></script>
 <script src="js/core/geo.js"></script>
+<script src="js/core/geo3d.js"></script>
 <script src="js/layout/jalan.js"></script>
 <script src="js/layout/gedung.js"></script>
 <script src="js/layout/alam.js"></script>

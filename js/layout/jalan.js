@@ -1,22 +1,38 @@
 (function (K) {
   K.layers.push({ nama: 'Jalan', buat() {
-    const grup = new THREE.Group(), G = K.geo, per = {};
+    const m = K.mesh(), C = K.config;
     KOTA_DATA.filter(f => f.p.highway).forEach(f => {
-      const jenis = K.config.jalan[f.p.highway] ? f.p.highway : 'service';
-      const setengah = K.config.jalan[jenis].lebar / 2;
-      const arr = per[jenis] || (per[jenis] = []);
-      G.garis(f).forEach(line => {
-        const t = line.map(G.toMeter);
-        for (let i = 1; i < t.length; i++) {
-          const a = t[i - 1], b = t[i];
+      const jenis = C.jalan[f.p.highway] ? f.p.highway : 'service';
+      const r = C.jalan[jenis].lebar / 2;
+      const warna = r >= 2 ? C.aspal : C.gang;
+      const y = 0.04 + r * 0.01; // jalan lebar di atas, biar tidak kedip
+      K.geo.garis(f).forEach(line => {
+        const t = line.map(K.geo.toMeter);
+        t.forEach((a, i) => {
+          for (let s = 0; s < 8; s++) { // sambungan bulat
+            const u = s * Math.PI / 4, v = u + Math.PI / 4;
+            m.segitiga([a.x, y, a.z], [a.x + Math.cos(u) * r, y, a.z + Math.sin(u) * r], [a.x + Math.cos(v) * r, y, a.z + Math.sin(v) * r], warna);
+          }
+          const b = t[i + 1];
+          if (!b) return;
           const pj = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-          const nx = -(b.z - a.z) / pj * setengah, nz = (b.x - a.x) / pj * setengah;
-          for (const s of [1, -1]) // dua tepi jalan
-            G.segmen(arr, { x: a.x + nx * s, z: a.z + nz * s }, { x: b.x + nx * s, z: b.z + nz * s }, 0.1);
-        }
+          const nx = -(b.z - a.z) / pj * r, nz = (b.x - a.x) / pj * r;
+          const p = [a.x + nx, y, a.z + nz], q = [a.x - nx, y, a.z - nz];
+          const s = [b.x + nx, y, b.z + nz], w = [b.x - nx, y, b.z - nz];
+          m.segitiga(p, q, s, warna); m.segitiga(q, w, s, warna);
+        });
       });
     });
-    for (const j in per) grup.add(G.buat(per[j], K.config.jalan[j].warna));
-    return grup;
+    return m.buat();
   } });
+
+  // titik jalan terdekat, dipakai saat mulai jalan kaki
+  K.jalanTerdekat = (x, z) => {
+    let hasil = { x, z }, min = Infinity;
+    KOTA_DATA.filter(f => f.p.highway).forEach(f => K.geo.garis(f).forEach(l => l.forEach(c => {
+      const p = K.geo.toMeter(c), d = Math.hypot(p.x - x, p.z - z);
+      if (d < min && !K.tabrak(p.x, p.z)) { min = d; hasil = p; }
+    })));
+    return hasil;
+  };
 })(window.Kota);

@@ -8,6 +8,16 @@
   const ukur = () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
   addEventListener('resize', ukur); ukur();
 
+  scene.fog = new THREE.Fog(K.config.latar, 900, 3200);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x77705f, 0.75));
+  const matahari = new THREE.DirectionalLight(0xfff2d8, 0.55);
+  matahari.position.set(0.6, 1, 0.35);
+  scene.add(matahari);
+  const tanah = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: K.config.tanah }));
+  tanah.rotation.x = -Math.PI / 2;
+  tanah.position.y = -0.1;
+  scene.add(tanah);
+
   K.layers.forEach(l => {
     const obj = l.buat();
     scene.add(obj);
