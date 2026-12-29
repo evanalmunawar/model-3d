@@ -84,3 +84,7 @@ Object.assign(Kota.config, {
   panjang: { motor: 1.9, mobil: 3.7, angkot: 3.9, becak: 2.2 },
   pejalan: { jumlah: 220, kecepatan: 1.2, baju: [0xd9534f, 0x3b7dd8, 0xf2c14e, 0x4caf7d, 0xf5f5f5, 0x8e6bbf] },
 });
+
+// ---- detail lingkungan ----
+Object.assign(Kota.config, { jumlahWarung: 45, jumlahGerobak: 35, jumlahLapangan: 3 });
+Kota.terisi = []; // area {x,z,r} yang tidak boleh ditumbuhi pohon

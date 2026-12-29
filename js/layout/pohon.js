@@ -7,7 +7,7 @@
     const batang = [], bulat = [], kerucut = [], batangKelapa = [], pelepah = [];
     for (let i = 0, ada = 0; i < 12000 && ada < K.config.jumlahPohon; i++) {
       const x = x0 + K.acak(i) * (x1 - x0), z = z0 + K.acak(i + 0.5) * (z1 - z0);
-      if (K.tabrak(x, z, 2) || K.diJalan(x, z, 1.5)) continue;
+      if (K.tabrak(x, z, 2) || K.diJalan(x, z, 1.5) || K.terisi.some(t => Math.hypot(t.x - x, t.z - z) < t.r + 1.5)) continue;
       ada++;
       const s = 0.7 + K.acak(i + 7) * 0.7, jenis = K.acak(i + 9);
       const warna = K.config.daun[Math.floor(K.acak(i + 3) * K.config.daun.length)];
