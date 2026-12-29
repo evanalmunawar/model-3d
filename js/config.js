@@ -55,3 +55,15 @@ Object.assign(Kota.config, {
   peluangJendelaNyala: 0.55,
 });
 Kota.nyala = []; // fungsi(0 atau 1) yang dipanggil saat lampu berubah
+
+// ---- permukaan jalan ----
+// arti tag "surface" dari OpenStreetMap
+Kota.config.surface = {
+  asphalt: 'aspal', unpaved: 'tanah', ground: 'tanah', dirt: 'tanah',
+  gravel: 'kerikil', paved: 'paving', paving_stones: 'paving', concrete: 'semen',
+};
+// tebakan untuk ruas yang tidak punya keterangan
+Kota.config.tebakan = {
+  tertiary: 'aspal', residential: 'aspal', living_street: 'paving',
+  service: 'paving', pedestrian: 'paving', path: 'tanah',
+};
