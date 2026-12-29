@@ -32,3 +32,10 @@ Object.assign(Kota.config, {
   jarakTiang: 30,   // meter
   jarakLampu: 35,
 });
+
+// ---- bangunan ----
+Object.assign(Kota.config, {
+  kaca: 0x2f4858, kusen: 0xf7f5ef, pintu: 0x6b4226, rolling: 0x8c9499,
+  papan: [0xc0392b, 0x1f6fb2, 0x2e8b57, 0xe0a100, 0x6a3d9a],
+  jumlahMasjid: 3, peluangRuko: 0.7,
+});
