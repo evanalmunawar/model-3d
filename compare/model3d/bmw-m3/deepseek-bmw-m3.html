@@ -1,0 +1,2728 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BMW M3 (G80) Ultra-Detailed 3D CAD & Exploded Viewer</title>
+<style>
+  :root {
+    --bg: #0c0e12;
+    --panel: rgba(19, 22, 28, 0.95);
+    --border: #2a313d;
+    --accent: #1c69d4;
+    --m-red: #e7222e;
+    --m-blue: #0066b1;
+    --m-lightblue: #6cadde;
+    --text: #e8ecf2;
+    --muted: #8b95a5;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg); color: var(--text);
+    overflow: hidden; height: 100vh; width: 100vw;
+  }
+  #canvas-container { position: absolute; inset: 0; }
+
+  /* Top Bar */
+  .topbar {
+    position: absolute; top: 0; left: 0; right: 0; height: 52px;
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 14px; z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-logo {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: conic-gradient(#0066b1 0 25%, #fff 0 50%, #0066b1 0 75%, #fff 0);
+    border: 3px solid #111; box-shadow: 0 0 0 1px #555;
+    position: relative;
+  }
+  .brand-logo::after {
+    content: 'BMW'; position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 6.5px; font-weight: 900; color: #fff;
+    background: rgba(0,0,0,0.45); border-radius: 50%;
+  }
+  .brand-title { font-size: 14.5px; font-weight: 800; letter-spacing: 0.8px; }
+  .brand-title span { color: var(--m-red); }
+  .m-stripes { display: inline-flex; gap: 2.5px; margin-left: 5px; transform: skewX(-18deg); }
+  .m-stripes i { width: 4.5px; height: 15px; display: block; }
+  .m-stripes i:nth-child(1) { background: var(--m-lightblue); }
+  .m-stripes i:nth-child(2) { background: var(--m-blue); }
+  .m-stripes i:nth-child(3) { background: var(--m-red); }
+
+  .top-actions { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+  .btn {
+    background: #1b2029; color: var(--text); border: 1px solid var(--border);
+    padding: 5px 9px; border-radius: 5px; font-size: 11px; font-weight: 600;
+    cursor: pointer; transition: all 0.14s; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .btn:hover { background: #262e3b; border-color: #4a5568; }
+  .btn.active { background: var(--accent); border-color: #5aa7ff; color: #fff; }
+  .btn.danger { background: rgba(231, 34, 46, 0.22); border-color: var(--m-red); color: #ff8a92; }
+  .btn.danger:hover { background: rgba(231, 34, 46, 0.42); color: #fff; }
+
+  /* Left Sidebar */
+  .sidebar {
+    position: absolute; top: 52px; left: 0; bottom: 0; width: 305px;
+    background: var(--panel); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; z-index: 15;
+  }
+  .sidebar-section { padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  .sidebar-title {
+    font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+    color: var(--muted); letter-spacing: 0.7px; margin-bottom: 6px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .cat-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-bottom: 6px; }
+  .cat-tab {
+    background: #161a21; border: 1px solid var(--border); color: var(--muted);
+    font-size: 9.5px; padding: 4px 2px; border-radius: 4px; cursor: pointer;
+    text-align: center; font-weight: 700;
+  }
+  .cat-tab.active { background: #243044; color: #fff; border-color: var(--accent); }
+  .search-input {
+    width: 100%; background: #13161c; border: 1px solid var(--border);
+    color: var(--text); padding: 5px 8px; border-radius: 5px; font-size: 11.5px;
+    outline: none;
+  }
+  .search-input:focus { border-color: var(--accent); }
+
+  .parts-list { flex: 1; overflow-y: auto; padding: 5px 7px; }
+  .parts-list::-webkit-scrollbar { width: 5px; }
+  .parts-list::-webkit-scrollbar-thumb { background: #343c4a; border-radius: 3px; }
+  .part-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 5px 8px; border-radius: 4px; margin-bottom: 2.5px;
+    background: #151920; border: 1px solid transparent; cursor: pointer;
+    font-size: 11.5px; transition: all 0.1s;
+  }
+  .part-item:hover { background: #1f2530; border-color: #384252; }
+  .part-item.selected { background: rgba(28, 105, 212, 0.25); border-color: var(--accent); }
+  .part-item.detached { border-left: 3px solid var(--m-red); background: rgba(231,34,46,0.1); }
+  .part-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
+  .part-badge {
+    font-size: 9px; padding: 1.5px 5px; border-radius: 8px;
+    background: #232a36; color: var(--muted); font-weight: 700;
+  }
+  .part-item.detached .part-badge { background: var(--m-red); color: #fff; }
+
+  /* Right Inspector */
+  .inspector {
+    position: absolute; top: 62px; right: 12px; width: 268px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 11px; z-index: 15;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.55);
+  }
+  .inspector h3 { font-size: 13px; margin-bottom: 3px; color: #fff; }
+  .inspector .cat-tag {
+    display: inline-block; font-size: 9.5px; padding: 2px 6px;
+    background: #213044; color: #7fb3ff; border-radius: 4px; margin-bottom: 7px;
+    text-transform: uppercase; font-weight: 700;
+  }
+  .inspector p { font-size: 11px; color: var(--muted); line-height: 1.42; margin-bottom: 9px; }
+  .spec-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 9px;
+    font-size: 10px; background: #14181f; padding: 6px; border-radius: 5px;
+    border: 1px solid #232933;
+  }
+  .spec-grid span { color: var(--muted); }
+  .spec-grid b { color: var(--m-lightblue); text-align: right; }
+  .inspector-actions { display: flex; gap: 5px; }
+
+  /* Bottom Bar */
+  .bottombar {
+    position: absolute; bottom: 12px; left: 317px; right: 12px;
+    min-height: 60px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 9px; display: flex; align-items: center; flex-wrap: wrap;
+    padding: 6px 14px; gap: 12px; z-index: 15;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  }
+  .explode-control { flex: 1; min-width: 240px; display: flex; align-items: center; gap: 8px; }
+  .explode-control label { font-size: 11px; font-weight: 700; white-space: nowrap; }
+  input[type=range] { flex: 1; accent-color: var(--m-red); cursor: pointer; }
+  select.axis-select {
+    background: #181c24; color: var(--text); border: 1px solid var(--border);
+    font-size: 11px; padding: 4px 6px; border-radius: 5px; font-weight: 600;
+  }
+  .swatches { display: flex; gap: 5px; align-items: center; }
+  .swatch {
+    width: 20px; height: 20px; border-radius: 50%; cursor: pointer;
+    border: 2px solid #444; transition: transform 0.15s;
+  }
+  .swatch:hover { transform: scale(1.15); }
+  .swatch.active { border-color: #fff; box-shadow: 0 0 7px rgba(255,255,255,0.65); }
+  .view-btns { display: flex; gap: 3px; flex-wrap: wrap; }
+  .view-btn {
+    background: #1a1f28; border: 1px solid var(--border); color: #ccc;
+    font-size: 10.5px; padding: 4px 7px; border-radius: 4px; cursor: pointer; font-weight: 600;
+  }
+  .view-btn:hover { background: #27303f; color: #fff; }
+
+  .toast {
+    position: absolute; top: 62px; left: 50%; transform: translateX(-50%);
+    background: rgba(18, 23, 31, 0.96); border: 1px solid var(--accent);
+    padding: 7px 15px; border-radius: 18px; font-size: 11.5px; font-weight: 600;
+    z-index: 30; pointer-events: none; opacity: 0; transition: opacity 0.25s;
+  }
+  .toast.show { opacity: 1; }
+  .loading-overlay {
+    position: absolute; inset: 0; background: #0c0e12; z-index: 100;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  }
+  .spinner {
+    width: 38px; height: 38px; border: 3px solid #222; border-top-color: var(--m-red);
+    border-radius: 50%; animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+<script src="./three.min.js"></script>
+<script>
+  if (!window.THREE) {
+    document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');
+  }
+</script>
+</head>
+<body>
+
+<div id="loading" class="loading-overlay">
+  <div class="spinner"></div>
+  <div style="font-size:12.5px;color:#8b95a5">Membangun Model CAD Ultra-Detail BMW M3 (G80)...</div>
+</div>
+
+<div id="canvas-container"></div>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-logo"></div>
+    <div>
+      <div class="brand-title">BMW M3 (G80) <span>ULTRA CAD v2.0</span>
+        <span class="m-stripes"><i></i><i></i><i></i></span>
+      </div>
+      <div style="font-size:9.5px;color:var(--muted)">4.797 × 1.903 × 1.447 mm • Wheelbase 2.857 mm • 85+ Separable Components</div>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button class="btn" id="btn-dims">📐 Garis Ukur CAD</button>
+    <button class="btn" id="btn-night">💡 Lights</button>
+    <button class="btn" id="btn-cutaway">✂ Half-Cut</button>
+    <button class="btn" id="btn-wireframe">Wireframe</button>
+    <button class="btn" id="btn-xray">X-Ray</button>
+    <button class="btn" id="btn-autorotate">⟳ Rotate</button>
+    <button class="btn" id="btn-export-obj">⬇ OBJ</button>
+    <button class="btn" id="btn-export-bom">📋 BOM</button>
+    <button class="btn" id="btn-screenshot">📷 PNG</button>
+  </div>
+</div>
+
+<div class="sidebar">
+  <div class="sidebar-section">
+    <div class="sidebar-title">
+      <span>Komponen (Exploded Parts)</span>
+      <span id="parts-count" style="color:var(--m-lightblue)">0</span>
+    </div>
+    <div class="cat-tabs">
+      <div class="cat-tab active" data-cat="ALL">ALL</div>
+      <div class="cat-tab" data-cat="BODY">BODY</div>
+      <div class="cat-tab" data-cat="WHEELS">WHEEL</div>
+      <div class="cat-tab" data-cat="INTERIOR">INT</div>
+      <div class="cat-tab" data-cat="CHASSIS">CHAS</div>
+      <div class="cat-tab" data-cat="ENGINE">ENG</div>
+      <div class="cat-tab" data-cat="COOLING">COOL</div>
+      <div class="cat-tab" data-cat="ELECTRICAL">ELEC</div>
+    </div>
+    <input type="text" class="search-input" id="search-parts" placeholder="Cari komponen... (mis: grille, brake, seat)">
+  </div>
+  <div class="parts-list" id="parts-list"></div>
+</div>
+
+<div class="inspector" id="inspector">
+  <h3 id="insp-title">Pilih Komponen</h3>
+  <span class="cat-tag" id="insp-cat">BMW M3 G80</span>
+  <div class="spec-grid" id="insp-specs">
+    <span>Panjang</span><b>4.797 mm</b>
+    <span>Lebar</span><b>1.903 mm</b>
+    <span>Tinggi</span><b>1.447 mm</b>
+    <span>Wheelbase</span><b>2.857 mm</b>
+  </div>
+  <p id="insp-desc">Klik komponen mana pun pada model 3D atau daftar di kiri untuk melepas/memasang part, atau gunakan slider bongkar di bawah.</p>
+  <div class="inspector-actions">
+    <button class="btn danger" id="btn-toggle-detach" style="flex:1;justify-content:center">Lepas Part</button>
+    <button class="btn" id="btn-focus" style="flex:1;justify-content:center">Fokus</button>
+  </div>
+</div>
+
+<div class="bottombar">
+  <div class="explode-control">
+    <label>EXPLODE: <span id="explode-val" style="color:var(--m-red)">0%</span></label>
+    <input type="range" id="explode-slider" min="0" max="100" value="0">
+    <select class="axis-select" id="explode-axis" title="Metode Explode">
+      <option value="radial">Radial CAD</option>
+      <option value="y">Vertikal (Y)</option>
+      <option value="z">Depan-Belakang (Z)</option>
+      <option value="x">Kiri-Kanan (X)</option>
+    </select>
+    <button class="btn danger" id="btn-explode-toggle">Bongkar</button>
+    <button class="btn" id="btn-seq-anim">▶ Auto Urut</button>
+  </div>
+
+  <div class="swatches" id="paint-swatches" title="Warna Cat M Individual">
+    <div class="swatch active" data-color="#3b3f46" style="background:#3b3f46" title="Frozen Dark Grey"></div>
+    <div class="swatch" data-color="#0f4c3a" style="background:#0f4c3a" title="Isle of Man Green"></div>
+    <div class="swatch" data-color="#d4a017" style="background:#d4a017" title="Sao Paulo Yellow"></div>
+    <div class="swatch" data-color="#9e1b20" style="background:#9e1b20" title="Toronto Red"></div>
+    <div class="swatch" data-color="#1b4d89" style="background:#1b4d89" title="Portimao Blue"></div>
+    <div class="swatch" data-color="#d9dde2" style="background:#d9dde2" title="Alpine White"></div>
+    <div class="swatch" data-color="#111317" style="background:#111317" title="Black Sapphire"></div>
+  </div>
+
+  <div class="view-btns">
+    <button class="view-btn" data-view="iso">3/4</button>
+    <button class="view-btn" data-view="front">Front</button>
+    <button class="view-btn" data-view="side">Side</button>
+    <button class="view-btn" data-view="rear">Rear</button>
+    <button class="view-btn" data-view="top">Top</button>
+    <button class="view-btn" data-view="engine">Engine</button>
+    <button class="view-btn" data-view="interior">Interior</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function() {
+  if (!window.THREE) {
+    document.getElementById('loading').innerHTML =
+      '<div style="color:#ff6b6b;padding:20px;text-align:center">Three.js belum termuat!<br><br>Simpan <b>three.min.js</b> (r128) di folder yang sama.</div>';
+    return;
+  }
+
+  // =========================================================================
+  // 1. ORBIT CONTROLS (Offline)
+  // =========================================================================
+  class SimpleOrbitControls {
+    constructor(camera, domElement) {
+      this.camera = camera;
+      this.domElement = domElement;
+      this.target = new THREE.Vector3(0, 0.65, 0);
+      this.spherical = new THREE.Spherical(5.5, Math.PI / 3, Math.PI / 4);
+      this.sphericalDelta = new THREE.Spherical(0, 0, 0);
+      this.panOffset = new THREE.Vector3();
+      this.scale = 1;
+      this.damping = 0.12;
+      this.autoRotate = false;
+      this.autoRotateSpeed = 0.75;
+      this.minDistance = 0.9;
+      this.maxDistance = 15;
+      this.isDragging = false;
+      this._panning = false;
+      this.moved = false;
+
+      this._bindEvents();
+      this.update();
+    }
+    _bindEvents() {
+      const dom = this.domElement;
+      let touchDist = 0;
+      dom.addEventListener('contextmenu', e => e.preventDefault());
+      dom.addEventListener('pointerdown', e => {
+        this.pointerDownPos = { x: e.clientX, y: e.clientY };
+        this.moved = false;
+        if (e.button === 2 || e.shiftKey) {
+          this._panning = true; this._lastX = e.clientX; this._lastY = e.clientY;
+        } else {
+          this.isDragging = true; this._lastX = e.clientX; this._lastY = e.clientY;
+        }
+        dom.setPointerCapture(e.pointerId);
+      });
+      dom.addEventListener('pointermove', e => {
+        if (!this.isDragging && !this._panning) return;
+        const dx = e.clientX - this._lastX;
+        const dy = e.clientY - this._lastY;
+        if (Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y) > 4) {
+          this.moved = true;
+        }
+        this._lastX = e.clientX; this._lastY = e.clientY;
+        if (this._panning) {
+          const dist = this.camera.position.distanceTo(this.target);
+          const factor = dist * 0.0018;
+          const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrix, 0);
+          const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrix, 1);
+          this.panOffset.addScaledVector(right, -dx * factor);
+          this.panOffset.addScaledVector(up, dy * factor);
+        } else {
+          this.sphericalDelta.theta -= (2 * Math.PI * dx) / dom.clientHeight * 0.65;
+          this.sphericalDelta.phi -= (2 * Math.PI * dy) / dom.clientHeight * 0.65;
+        }
+      });
+      const end = () => { this.isDragging = false; this._panning = false; };
+      dom.addEventListener('pointerup', end);
+      dom.addEventListener('pointercancel', end);
+      dom.addEventListener('wheel', e => {
+        e.preventDefault();
+        this.scale *= e.deltaY > 0 ? 1.09 : 0.92;
+      }, { passive: false });
+      dom.addEventListener('touchmove', e => {
+        if (e.touches.length === 2) {
+          const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          if (touchDist > 0) this.scale *= touchDist / d;
+          touchDist = d;
+        }
+      }, { passive: true });
+      dom.addEventListener('touchend', () => { touchDist = 0; });
+    }
+    setPositionAndTarget(pos, target) {
+      this.target.copy(target);
+      const offset = new THREE.Vector3().subVectors(pos, target);
+      this.spherical.setFromVector3(offset);
+      this.sphericalDelta.set(0, 0, 0);
+      this.panOffset.set(0, 0, 0);
+      this.scale = 1;
+      this.update();
+    }
+    update() {
+      if (this.autoRotate && !this.isDragging) this.sphericalDelta.theta -= 0.005 * this.autoRotateSpeed;
+      const damp = this.damping;
+      this.spherical.theta += this.sphericalDelta.theta * damp;
+      this.spherical.phi += this.sphericalDelta.phi * damp;
+      this.spherical.phi = Math.max(0.06, Math.min(Math.PI - 0.06, this.spherical.phi));
+      this.target.addScaledVector(this.panOffset, damp);
+      this.panOffset.multiplyScalar(1 - damp);
+      this.spherical.radius *= (this.scale + (1 - this.scale) * damp);
+      this.scale = 1;
+      this.spherical.radius = Math.max(this.minDistance, Math.min(this.maxDistance, this.spherical.radius));
+      const offset = new THREE.Vector3().setFromSpherical(this.spherical);
+      this.camera.position.copy(this.target).add(offset);
+      this.camera.lookAt(this.target);
+      this.sphericalDelta.theta *= (1 - damp);
+      this.sphericalDelta.phi *= (1 - damp);
+    }
+  }
+
+  // =========================================================================
+  // 2. SCENE, CAMERA, RENDERER, STUDIO LIGHTING
+  // =========================================================================
+  const container = document.getElementById('canvas-container');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0d0f14);
+  scene.fog = new THREE.FogExp2(0x0d0f14, 0.028);
+
+  const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.05, 100);
+  camera.position.set(4.6, 2.3, 4.8);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.18;
+  container.appendChild(renderer.domElement);
+
+  const controls = new SimpleOrbitControls(camera, renderer.domElement);
+  controls.setPositionAndTarget(new THREE.Vector3(4.6, 2.3, 4.8), new THREE.Vector3(0, 0.62, 0));
+
+  const hemiLight = new THREE.HemisphereLight(0xdbe6ff, 0x151820, 0.85);
+  scene.add(hemiLight);
+
+  const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+  keyLight.position.set(5, 8, 6);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.width = 2048;
+  keyLight.shadow.mapSize.height = 2048;
+  keyLight.shadow.camera.near = 1; keyLight.shadow.camera.far = 25;
+  const d = 4.5;
+  keyLight.shadow.camera.left = -d; keyLight.shadow.camera.right = d;
+  keyLight.shadow.camera.top = d; keyLight.shadow.camera.bottom = -d;
+  keyLight.shadow.bias = -0.0005;
+  scene.add(keyLight);
+
+  const rimLight1 = new THREE.DirectionalLight(0x4da6ff, 0.85);
+  rimLight1.position.set(-6, 4, -5);
+  scene.add(rimLight1);
+
+  const rimLight2 = new THREE.DirectionalLight(0xffb066, 0.6);
+  rimLight2.position.set(4, 2.5, -6);
+  scene.add(rimLight2);
+
+  const frontFill = new THREE.PointLight(0xffffff, 0.45, 12);
+  frontFill.position.set(0, 1.8, 4);
+  scene.add(frontFill);
+
+  // Studio Floor & Blueprint Grid
+  const floor = new THREE.Mesh(
+    new THREE.CircleGeometry(14, 64),
+    new THREE.MeshStandardMaterial({ color: 0x12151b, roughness: 0.78, metalness: 0.22 })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -0.002;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  const grid = new THREE.GridHelper(18, 36, 0x2a3342, 0x191e27);
+  grid.position.y = 0.001;
+  scene.add(grid);
+
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(2.9, 2.94, 96),
+    new THREE.MeshBasicMaterial({ color: 0x263347, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.003;
+  scene.add(ring);
+
+  // =========================================================================
+  // 3. PROCEDURAL TEXTURES (High-Detail Offline Canvas Textures)
+  // =========================================================================
+  function makeCarbonTexture() {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#15171b'; ctx.fillRect(0, 0, 128, 128);
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 8; x++) {
+        const even = (x + y) % 2 === 0;
+        ctx.fillStyle = even ? '#282c33' : '#101215';
+        ctx.fillRect(x * 16, y * 16, 16, 16);
+        ctx.fillStyle = even ? '#383e48' : '#1c2026';
+        ctx.fillRect(x * 16 + 1, y * 16 + 1, 7, 7);
+        ctx.fillRect(x * 16 + 8, y * 16 + 8, 7, 7);
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(5, 5);
+    return tex;
+  }
+
+  function makeHoneycombTexture() {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#090a0c'; ctx.fillRect(0, 0, 128, 128);
+    ctx.strokeStyle = '#2a2e35'; ctx.lineWidth = 2.5;
+    const r = 12;
+    for (let row = -1; row < 10; row++) {
+      for (let col = -1; col < 10; col++) {
+        const cx = col * r * 1.732 + (row % 2 === 0 ? 0 : r * 0.866);
+        const cy = row * r * 1.5;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI / 3) * i;
+          const px = cx + r * Math.cos(a), py = cy + r * Math.sin(a);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath(); ctx.stroke();
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 2);
+    return tex;
+  }
+
+  function makeBMWLogoTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(128, 128, 124, 0, Math.PI * 2); ctx.fill();
+    const chrome = ctx.createLinearGradient(0, 0, 256, 256);
+    chrome.addColorStop(0, '#eef4fa'); chrome.addColorStop(0.5, '#8793a3'); chrome.addColorStop(1, '#d8e2ed');
+    ctx.strokeStyle = chrome; ctx.lineWidth = 14;
+    ctx.beginPath(); ctx.arc(128, 128, 114, 0, Math.PI * 2); ctx.stroke();
+    ctx.save();
+    ctx.beginPath(); ctx.arc(128, 128, 78, 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#0066b1';
+    ctx.fillRect(128, 0, 128, 128); ctx.fillRect(0, 128, 128, 128);
+    ctx.restore();
+    ctx.strokeStyle = '#999'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(128, 128, 78, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#e5e9f0'; ctx.font = 'bold 34px Arial'; ctx.textAlign = 'center';
+    ctx.fillText('BMW', 128, 48);
+    return new THREE.CanvasTexture(c);
+  }
+
+  function makeM3BadgeTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 96;
+    const ctx = c.getContext('2d');
+    const stripes = [{ x: 14, col: '#6cadde' }, { x: 40, col: '#0066b1' }, { x: 66, col: '#e7222e' }];
+    stripes.forEach(s => {
+      ctx.fillStyle = s.col;
+      ctx.beginPath();
+      ctx.moveTo(s.x + 18, 8); ctx.lineTo(s.x + 32, 8);
+      ctx.lineTo(s.x + 14, 86); ctx.lineTo(s.x, 86);
+      ctx.closePath(); ctx.fill();
+    });
+    ctx.fillStyle = '#e8ecf2'; ctx.font = 'italic 900 68px Arial';
+    ctx.fillText('M3', 104, 72);
+    return new THREE.CanvasTexture(c);
+  }
+
+  function makeCaliperLogoTexture() {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 64;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#d5001c'; ctx.fillRect(0, 0, 128, 64);
+    ctx.fillStyle = '#fff'; ctx.font = 'italic 900 40px Arial'; ctx.textAlign = 'center';
+    ctx.fillText('M', 64, 47);
+    return new THREE.CanvasTexture(c);
+  }
+
+  function makeClusterTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#06080c'; ctx.fillRect(0, 0, 512, 256);
+    ctx.strokeStyle = '#243044'; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.arc(135, 132, 78, Math.PI * 0.72, Math.PI * 2.28); ctx.stroke();
+    ctx.strokeStyle = '#00b4ff'; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.arc(135, 132, 78, Math.PI * 0.72, Math.PI * 1.65); ctx.stroke();
+    ctx.strokeStyle = '#243044'; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.arc(377, 132, 78, Math.PI * 0.72, Math.PI * 2.28); ctx.stroke();
+    ctx.strokeStyle = '#e7222e'; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.arc(377, 132, 78, Math.PI * 0.72, Math.PI * 1.9); ctx.stroke();
+    for (let i = 0; i < 9; i++) {
+      ctx.fillStyle = i < 5 ? '#00d2ff' : (i < 7 ? '#ffaa00' : '#ff2222');
+      ctx.fillRect(184 + i * 17, 22, 11, 8);
+    }
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 44px Arial'; ctx.textAlign = 'center';
+    ctx.fillText('268', 256, 144);
+    ctx.font = 'bold 13px Arial'; ctx.fillStyle = '#8b95a5';
+    ctx.fillText('km/h', 256, 164);
+    ctx.fillStyle = '#ff3b3b'; ctx.font = 'bold 28px Arial';
+    ctx.fillText('D3', 256, 204);
+    ctx.fillStyle = '#e7222e'; ctx.font = 'bold 15px Arial';
+    ctx.fillText('M xDrive • SPORT+', 256, 58);
+    return new THREE.CanvasTexture(c);
+  }
+
+  function makeIdriveTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 512, 256);
+    g.addColorStop(0, '#091526'); g.addColorStop(1, '#151f33');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 256);
+    ctx.fillStyle = '#1c69d4'; ctx.fillRect(0, 0, 512, 32);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 14px Arial';
+    ctx.fillText('BMW iDrive 8 • M Mode Track', 14, 22);
+    ctx.strokeStyle = 'rgba(108,173,222,0.28)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 10; i++) {
+      ctx.beginPath(); ctx.moveTo(i * 52, 38); ctx.lineTo(i * 74 + 80, 256); ctx.stroke();
+    }
+    ctx.fillStyle = '#00e5ff';
+    ctx.beginPath(); ctx.arc(256, 145, 8, 0, Math.PI * 2); ctx.fill();
+    return new THREE.CanvasTexture(c);
+  }
+
+  function makeTireTreadTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#101215'; ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = '#232730'; ctx.lineWidth = 5;
+    for (let x = 0; x < 256; x += 20) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 14, 256); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + 14, 0); ctx.lineTo(x, 256); ctx.stroke();
+    }
+    ctx.fillStyle = '#181b21'; ctx.fillRect(0, 0, 256, 20); ctx.fillRect(0, 236, 256, 20);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(6, 2);
+    return tex;
+  }
+
+  function makeDoorSillTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 64;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#15181e'; ctx.fillRect(0, 0, 256, 64);
+    ctx.fillStyle = '#6cadde'; ctx.fillRect(10, 14, 10, 36);
+    ctx.fillStyle = '#0066b1'; ctx.fillRect(24, 14, 10, 36);
+    ctx.fillStyle = '#e7222e'; ctx.fillRect(38, 14, 10, 36);
+    ctx.fillStyle = '#e8ecf2'; ctx.font = 'bold 26px Arial';
+    ctx.fillText('BMW M3', 62, 42);
+    return new THREE.CanvasTexture(c);
+  }
+
+  function makePlateTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 64;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#eef2f7'; ctx.fillRect(0, 0, 256, 64);
+    ctx.fillStyle = '#111'; ctx.fillRect(0, 0, 12, 64);
+    ctx.fillStyle = '#111'; ctx.font = 'bold 34px Arial'; ctx.textAlign = 'center';
+    ctx.fillText('M3 G80', 134, 45);
+    return new THREE.CanvasTexture(c);
+  }
+
+  const carbonTex = makeCarbonTexture();
+  const honeycombTex = makeHoneycombTexture();
+  const bmwLogoTex = makeBMWLogoTexture();
+  const m3BadgeTex = makeM3BadgeTexture();
+  const caliperLogoTex = makeCaliperLogoTexture();
+  const clusterTex = makeClusterTexture();
+  const idriveTex = makeIdriveTexture();
+  const tireTreadTex = makeTireTreadTexture();
+  const doorSillTex = makeDoorSillTexture();
+  const plateTex = makePlateTexture();
+
+  // =========================================================================
+  // 4. MATERIALS
+  // =========================================================================
+  const paintMat = new THREE.MeshPhysicalMaterial({
+    color: 0x3b3f46, metalness: 0.72, roughness: 0.26, clearcoat: 1.0, clearcoatRoughness: 0.07
+  });
+  const glossBlackMat = new THREE.MeshStandardMaterial({ color: 0x101216, metalness: 0.58, roughness: 0.2 });
+  const mattePlasticMat = new THREE.MeshStandardMaterial({ color: 0x181b20, metalness: 0.1, roughness: 0.74 });
+  const honeycombMat = new THREE.MeshStandardMaterial({ map: honeycombTex, color: 0xffffff, metalness: 0.3, roughness: 0.45 });
+  const carbonMat = new THREE.MeshStandardMaterial({ map: carbonTex, color: 0xffffff, metalness: 0.45, roughness: 0.25 });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xeef3f8, metalness: 0.95, roughness: 0.12 });
+  const darkChromeMat = new THREE.MeshStandardMaterial({ color: 0x282c33, metalness: 0.9, roughness: 0.2 });
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x14202c, metalness: 0.1, roughness: 0.05, transmission: 0.72,
+    transparent: true, opacity: 0.66, reflectivity: 0.9
+  });
+  const headlightGlassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xcfe6ff, metalness: 0.1, roughness: 0.07, transparent: true, opacity: 0.42
+  });
+  const ledWhiteMat = new THREE.MeshBasicMaterial({ color: 0xf2f9ff });
+  const ledBlueMat = new THREE.MeshBasicMaterial({ color: 0x2b8cff });
+  const taillightRedMat = new THREE.MeshStandardMaterial({
+    color: 0xaa0a12, emissive: 0xff1118, emissiveIntensity: 1.4, roughness: 0.2
+  });
+  const caliperRedMat = new THREE.MeshStandardMaterial({ color: 0xd5001c, metalness: 0.35, roughness: 0.28 });
+  const discMetalMat = new THREE.MeshStandardMaterial({ color: 0x9aa2ad, metalness: 0.88, roughness: 0.3 });
+  const rimBlackMat = new THREE.MeshStandardMaterial({ color: 0x1b1e24, metalness: 0.84, roughness: 0.2 });
+  const tireRubberMat = new THREE.MeshStandardMaterial({ map: tireTreadTex, color: 0xdddddd, roughness: 0.88, metalness: 0.05 });
+  const leatherMat = new THREE.MeshStandardMaterial({ color: 0x191b20, roughness: 0.68, metalness: 0.05 });
+  const alcantaraMat = new THREE.MeshStandardMaterial({ color: 0x141619, roughness: 0.92, metalness: 0.02 });
+  const redAccentMat = new THREE.MeshStandardMaterial({ color: 0xd5001c, roughness: 0.38 });
+  const blueAccentMat = new THREE.MeshStandardMaterial({ color: 0x1c69d4, roughness: 0.38 });
+  const lightBlueAccentMat = new THREE.MeshStandardMaterial({ color: 0x6cadde, roughness: 0.38 });
+  const engineMetalMat = new THREE.MeshStandardMaterial({ color: 0x7c8490, metalness: 0.85, roughness: 0.34 });
+  const engineCoverMat = new THREE.MeshStandardMaterial({ color: 0x171a1f, roughness: 0.44, metalness: 0.3 });
+  const radiatorCoreMat = new THREE.MeshStandardMaterial({ color: 0x3c434d, metalness: 0.75, roughness: 0.45 });
+  const yellowSpringMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.4, roughness: 0.32 });
+  const exhaustTitanMat = new THREE.MeshStandardMaterial({ color: 0x4b5058, metalness: 0.88, roughness: 0.32 });
+  const amberMat = new THREE.MeshBasicMaterial({ color: 0xff9900 });
+
+  // =========================================================================
+  // 5. PART REGISTRY & EXPLODE ENGINE
+  // =========================================================================
+  const carRoot = new THREE.Group();
+  scene.add(carRoot);
+
+  const partsRegistry = [];
+  const dimensionGroup = new THREE.Group();
+  dimensionGroup.visible = false;
+  scene.add(dimensionGroup);
+
+  function registerPart(group, config) {
+    group.userData = {
+      isPartRoot: true,
+      name: config.name,
+      category: config.category || 'BODY',
+      desc: config.desc || '',
+      specs: config.specs || null,
+      explodeOffset: new THREE.Vector3(...(config.explode || [0, 0, 0])),
+      basePos: group.position.clone(),
+      baseRot: group.rotation.clone(),
+      detached: false,
+      order: partsRegistry.length
+    };
+    group.traverse(obj => {
+      if (obj.isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        obj.userData.partRoot = group;
+      }
+    });
+    carRoot.add(group);
+    partsRegistry.push(group);
+    return group;
+  }
+
+  function roundedBoxGeo(w, h, d, r = 0.03, segs = 3) {
+    r = Math.min(r, w / 2.1, h / 2.1, d / 2.1);
+    const shape = new THREE.Shape();
+    const x = -w / 2 + r, y = -h / 2 + r;
+    const rw = w - r * 2, rh = h - r * 2;
+    shape.moveTo(x, -h / 2);
+    shape.lineTo(x + rw, -h / 2);
+    shape.quadraticCurveTo(w / 2, -h / 2, w / 2, y);
+    shape.lineTo(w / 2, y + rh);
+    shape.quadraticCurveTo(w / 2, h / 2, x + rw, h / 2);
+    shape.lineTo(x, h / 2);
+    shape.quadraticCurveTo(-w / 2, h / 2, -w / 2, y + rh);
+    shape.lineTo(-w / 2, y);
+    shape.quadraticCurveTo(-w / 2, -h / 2, x, -h / 2);
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: Math.max(0.005, d - r * 2),
+      bevelEnabled: true, bevelSegments: segs,
+      steps: 1, bevelSize: r, bevelThickness: r
+    });
+    geo.center();
+    return geo;
+  }
+
+  function extrudeAlongWidth(shapeZY, width, bevel = 0.022) {
+    const geo = new THREE.ExtrudeGeometry(shapeZY, {
+      depth: Math.max(0.01, width - bevel * 2),
+      bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: bevel, bevelThickness: bevel
+    });
+    geo.translate(0, 0, -(width - bevel * 2) / 2);
+    geo.rotateY(Math.PI / 2);
+    return geo;
+  }
+
+  function addDecalPlane(parent, x, y, z, rotY, rotX, w, h, tex) {
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    m.position.set(x, y, z);
+    if (rotY) m.rotation.y = rotY;
+    if (rotX) m.rotation.x = rotX;
+    parent.add(m);
+    return m;
+  }
+
+  // =========================================================================
+  // 6. 3D CAD DIMENSION LINES (Exact Blueprint Callouts)
+  // =========================================================================
+  function addDimLine(p1, p2, labelText, color = 0x4da6ff) {
+    const pts = [new THREE.Vector3(...p1), new THREE.Vector3(...p2)];
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color }));
+    dimensionGroup.add(line);
+
+    // Tick marks at ends
+    [p1, p2].forEach(pt => {
+      const tick = new THREE.Mesh(
+        new THREE.SphereGeometry(0.025, 8, 8),
+        new THREE.MeshBasicMaterial({ color })
+      );
+      tick.position.set(...pt);
+      dimensionGroup.add(tick);
+    });
+
+    // Text sprite
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 64;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = 'rgba(12, 16, 24, 0.85)';
+    ctx.fillRect(4, 4, 248, 56);
+    ctx.strokeStyle = '#4da6ff'; ctx.lineWidth = 3; ctx.strokeRect(4, 4, 248, 56);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 28px Arial'; ctx.textAlign = 'center';
+    ctx.fillText(labelText, 128, 41);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+    sprite.position.set((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2 + 0.12, (p1[2] + p2[2]) / 2);
+    sprite.scale.set(0.85, 0.22, 1);
+    dimensionGroup.add(sprite);
+  }
+  // Length 4.797 mm
+  addDimLine([0, 0.04, 2.398], [0, 0.04, -2.398], '4.797 mm (Length)', 0x6cadde);
+  // Width 1.903 mm
+  addDimLine([-0.9515, 0.04, 2.1], [0.9515, 0.04, 2.1], '1.903 mm (Width)', 0xe7222e);
+  // Height 1.447 mm
+  addDimLine([-0.98, 0.0, 2.1], [-0.98, 1.447, 2.1], '1.447 mm (Height)', 0xeab308);
+  // Wheelbase 2.857 mm
+  addDimLine([0.98, 0.04, 1.4285], [0.98, 0.04, -1.4285], '2.857 mm (Wheelbase)', 0x22c55e);
+
+  // =========================================================================
+  // 7. BUILD VEHICLE COMPONENTS (85+ Detailed Separable Parts)
+  // =========================================================================
+
+  // --- 7.1 CHASSIS FLOORPAN & SUBFRAMES ---
+  const chassisGroup = new THREE.Group();
+  {
+    const floorTub = new THREE.Mesh(roundedBoxGeo(1.62, 0.12, 4.18, 0.03), mattePlasticMat);
+    floorTub.position.set(0, 0.21, -0.02);
+    chassisGroup.add(floorTub);
+
+    const tunnel = new THREE.Mesh(roundedBoxGeo(0.26, 0.20, 2.75, 0.03), mattePlasticMat);
+    tunnel.position.set(0, 0.34, -0.05);
+    chassisGroup.add(tunnel);
+
+    const frontSub = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.12, 0.56), engineMetalMat);
+    frontSub.position.set(0, 0.29, 1.43);
+    chassisGroup.add(frontSub);
+
+    const rearSub = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.14, 0.62), engineMetalMat);
+    rearSub.position.set(0, 0.29, -1.43);
+    chassisGroup.add(rearSub);
+
+    [-0.52, 0.52].forEach(x => {
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.42, 12), glossBlackMat);
+      tower.position.set(x, 0.62, 1.43);
+      chassisGroup.add(tower);
+    });
+
+    // Rear strut brace V-brace in trunk
+    [-0.45, 0.45].forEach(x => {
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.85, 10), engineMetalMat);
+      bar.rotation.z = x > 0 ? 1.0 : -1.0;
+      bar.position.set(x * 0.5, 0.82, -1.42);
+      chassisGroup.add(bar);
+    });
+  }
+  registerPart(chassisGroup, {
+    name: 'Chassis Monokok & Subframe', category: 'CHASSIS',
+    desc: 'Rangka monokok G80 dengan subframe depan-belakang aluminium, terowongan transmisi, dan strut tower brace.',
+    explode: [0, -0.60, 0],
+    specs: { Material: 'High-Strength Steel + Al', Bobot: '1.730 kg' }
+  });
+
+  // --- 7.2 S58 3.0L TWIN-TURBO ENGINE ---
+  const engineGroup = new THREE.Group();
+  {
+    // Block
+    const block = new THREE.Mesh(roundedBoxGeo(0.54, 0.40, 0.78, 0.03), engineMetalMat);
+    block.position.set(0, 0.58, 1.32);
+    engineGroup.add(block);
+
+    // Cylinder head & M Cover
+    const head = new THREE.Mesh(roundedBoxGeo(0.50, 0.12, 0.76, 0.025), engineMetalMat);
+    head.position.set(0, 0.78, 1.32);
+    engineGroup.add(head);
+
+    const cover = new THREE.Mesh(roundedBoxGeo(0.46, 0.09, 0.72, 0.025), engineCoverMat);
+    cover.position.set(0, 0.85, 1.32);
+    engineGroup.add(cover);
+
+    // M stripes on cover
+    const s1 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.015, 0.56), lightBlueAccentMat);
+    s1.position.set(-0.14, 0.90, 1.32);
+    const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.015, 0.56), blueAccentMat);
+    s2.position.set(-0.09, 0.90, 1.32);
+    const s3 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.015, 0.56), redAccentMat);
+    s3.position.set(-0.04, 0.90, 1.32);
+    engineGroup.add(s1, s2, s3);
+
+    // 6 Individual intake runners
+    for (let i = -2; i <= 2; i++) {
+      const runner = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.24, 10), mattePlasticMat);
+      runner.rotation.x = Math.PI / 2.4;
+      runner.position.set(0.18, 0.80, 1.32 + i * 0.11);
+      engineGroup.add(runner);
+    }
+
+    // Twin-scroll turbochargers + wastegate actuator
+    [-0.24, 0.24].forEach((x, idx) => {
+      const turbo = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.11, 16), engineMetalMat);
+      turbo.rotation.z = Math.PI / 2;
+      turbo.position.set(x, 0.66, 1.08 + idx * 0.09);
+      engineGroup.add(turbo);
+      const snail = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.032, 10, 18), engineMetalMat);
+      snail.position.set(x * 0.85, 0.66, 1.08 + idx * 0.09);
+      engineGroup.add(snail);
+      const actuator = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.06, 10), yellowSpringMat);
+      actuator.rotation.z = Math.PI / 2;
+      actuator.position.set(x * 1.15, 0.70, 1.08 + idx * 0.09);
+      engineGroup.add(actuator);
+    });
+
+    // Front Pulleys & Serpentine Belt
+    [0.0, 0.14, -0.14].forEach((px, idx) => {
+      const pul = new THREE.Mesh(
+        new THREE.CylinderGeometry(idx === 0 ? 0.075 : 0.05, idx === 0 ? 0.075 : 0.05, 0.03, 16),
+        idx === 0 ? glossBlackMat : engineMetalMat
+      );
+      pul.rotation.x = Math.PI / 2;
+      pul.position.set(px, 0.54, 1.73);
+      engineGroup.add(pul);
+    });
+
+    // Oil filter cap & dipstick
+    const oCap = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 12), redAccentMat);
+    oCap.position.set(-0.15, 0.91, 1.02);
+    engineGroup.add(oCap);
+
+    // Exhaust downpipes
+    [-0.15, 0.15].forEach(x => {
+      const dp = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.45, 10), darkChromeMat);
+      dp.rotation.x = Math.PI / 2.2;
+      dp.position.set(x, 0.42, 0.92);
+      engineGroup.add(dp);
+    });
+  }
+  registerPart(engineGroup, {
+    name: 'Engine S58 3.0L Twin-Turbo I6', category: 'ENGINE',
+    desc: 'Mesin S58 3.0L 6-silinder segaris Twin-Turbo M Power (510 HP @ 6250 rpm, 650 Nm).',
+    explode: [0, 0.90, 0.45],
+    specs: { Kode: 'S58B30T0', Daya: '510 HP', Torsi: '650 Nm' }
+  });
+
+  // --- 7.3 TRANSMISSION 8-SPEED M STEPTRONIC (ZF 8HP76) ---
+  const transGroup = new THREE.Group();
+  {
+    const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.16, 0.22, 18), engineMetalMat);
+    bell.rotation.x = Math.PI / 2;
+    bell.position.set(0, 0.42, 0.85);
+    transGroup.add(bell);
+
+    const caseG = new THREE.Mesh(roundedBoxGeo(0.36, 0.30, 0.68, 0.04), engineMetalMat);
+    caseG.position.set(0, 0.40, 0.42);
+    transGroup.add(caseG);
+
+    // Cooling fins on gearbox pan
+    for (let i = 0; i < 6; i++) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.03, 0.02), mattePlasticMat);
+      fin.position.set(0, 0.24, 0.18 + i * 0.09);
+      transGroup.add(fin);
+    }
+  }
+  registerPart(transGroup, {
+    name: 'Transmission 8-Speed M Steptronic', category: 'CHASSIS',
+    desc: 'Girboks otomatis 8-percepatan ZF 8HP76 dengan Drivelogic 3 mode dan oil pan bersirip.',
+    explode: [0, -0.35, 0.15],
+    specs: { Tipe: 'ZF 8HP76', Rasio: '8-Speed' }
+  });
+
+  // --- 7.4 CARBON PROP SHAFT & M DIFFERENTIAL ---
+  const driveShaftGroup = new THREE.Group();
+  {
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.35, 14), carbonMat);
+    shaft.rotation.x = Math.PI / 2;
+    shaft.position.set(0, 0.31, -0.55);
+    driveShaftGroup.add(shaft);
+    // Flex discs
+    [0.12, -1.22].forEach(z => {
+      const flex = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.03, 14), glossBlackMat);
+      flex.rotation.x = Math.PI / 2;
+      flex.position.set(0, 0.31, z);
+      driveShaftGroup.add(flex);
+    });
+  }
+  registerPart(driveShaftGroup, {
+    name: 'Carbon Fiber Prop Shaft', category: 'CHASSIS',
+    desc: 'Poros propeller carbon fiber ringan penghubung transmisi ke differential belakang.',
+    explode: [0, -0.42, -0.25]
+  });
+
+  const diffGroup = new THREE.Group();
+  {
+    const pumpkin = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 14), engineMetalMat);
+    pumpkin.scale.set(1.1, 0.95, 1.15);
+    pumpkin.position.set(0, 0.30, -1.43);
+    diffGroup.add(pumpkin);
+    // Finned diff cover
+    const cover = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 14), glossBlackMat);
+    cover.rotation.x = Math.PI / 2;
+    cover.position.set(0, 0.30, -1.56);
+    diffGroup.add(cover);
+    // CV Half-shafts to rear wheels
+    [-0.38, 0.38].forEach(x => {
+      const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.44, 10), darkChromeMat);
+      axle.rotation.z = Math.PI / 2;
+      axle.position.set(x, 0.31, -1.43);
+      diffGroup.add(axle);
+      const boot = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.09, 10), mattePlasticMat);
+      boot.rotation.z = x > 0 ? -Math.PI / 2 : Math.PI / 2;
+      boot.position.set(x * 0.78, 0.31, -1.43);
+      diffGroup.add(boot);
+    });
+  }
+  registerPart(diffGroup, {
+    name: 'M Active Differential + CV Axles', category: 'CHASSIS',
+    desc: 'Differential M Active dengan penguncian elektronik & poros CV half-shaft ke roda belakang.',
+    explode: [0, -0.30, -0.40]
+  });
+
+  // --- 7.5 FULL EXHAUST SYSTEM (MID-PIPE, MUFFLER, QUAD TIPS) ---
+  const exhaustMidGroup = new THREE.Group();
+  {
+    [-0.14, 0.14].forEach(x => {
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.9, 10), exhaustTitanMat);
+      pipe.rotation.x = Math.PI / 2;
+      pipe.position.set(x, 0.19, -0.45);
+      exhaustMidGroup.add(pipe);
+    });
+    // X-pipe crossover
+    const xpipe = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 10), exhaustTitanMat);
+    xpipe.rotation.z = Math.PI / 2;
+    xpipe.position.set(0, 0.19, -0.95);
+    exhaustMidGroup.add(xpipe);
+  }
+  registerPart(exhaustMidGroup, {
+    name: 'Exhaust Mid-Pipe & X-Pipe', category: 'CHASSIS',
+    desc: 'Pipa knalpot ganda stainless/titanium dengan penyeimbang aliran X-pipe.',
+    explode: [0, -0.58, -0.2]
+  });
+
+  const mufflerGroup = new THREE.Group();
+  {
+    const can = new THREE.Mesh(roundedBoxGeo(1.05, 0.17, 0.28, 0.06), exhaustTitanMat);
+    can.position.set(0, 0.23, -2.05);
+    mufflerGroup.add(can);
+    // Exhaust valves actuators
+    [-0.36, 0.36].forEach(x => {
+      const act = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.09, 10), glossBlackMat);
+      act.position.set(x, 0.33, -2.05);
+      mufflerGroup.add(act);
+    });
+  }
+  registerPart(mufflerGroup, {
+    name: 'M Active Exhaust Muffler', category: 'CHASSIS',
+    desc: 'Knalpot belakang M Sport dengan katup kontrol suara aktif (Sport / Sport+).',
+    explode: [0, -0.45, -0.85]
+  });
+
+  // --- 7.6 COOLING PACK: RADIATOR, INTERCOOLER, OIL COOLER ---
+  function buildCoolingCore(w, h, d, name, desc, pos, explode, specs) {
+    const g = new THREE.Group();
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), glossBlackMat);
+    g.add(frame);
+    const core = new THREE.Mesh(new THREE.BoxGeometry(w * 0.9, h * 0.88, d * 1.05), radiatorCoreMat);
+    g.add(core);
+    const fins = Math.floor(w * 24);
+    for (let i = 0; i < fins; i++) {
+      const fx = -w * 0.44 + (i / fins) * w * 0.88;
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.005, h * 0.86, d * 1.08), mattePlasticMat);
+      fin.position.x = fx;
+      g.add(fin);
+    }
+    // Inlet/outlet ports
+    [-w * 0.35, w * 0.35].forEach(px => {
+      const port = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.08, 10), mattePlasticMat);
+      port.rotation.x = Math.PI / 2;
+      port.position.set(px, h * 0.42, 0);
+      g.add(port);
+    });
+    g.position.set(...pos);
+    registerPart(g, { name, category: 'COOLING', desc, explode, specs });
+  }
+  buildCoolingCore(0.78, 0.42, 0.07, 'Radiator Utama Mesin',
+    'Radiator utama berpendingin cairan di belakang kidney grille.', [0.22, 0.48, 1.88], [0.32, -0.32, 0.72],
+    { Posisi: 'Depan Kanan', Cairan: 'Coolant' });
+  buildCoolingCore(0.68, 0.32, 0.08, 'Intercooler Indirect Charge-Air',
+    'Pendingin udara turbo bertekanan tinggi (air-to-air/indirect).', [-0.22, 0.44, 1.88], [-0.36, -0.36, 0.72],
+    { Posisi: 'Depan Kiri', Fungsi: 'Charge Cooling' });
+  buildCoolingCore(0.44, 0.22, 0.06, 'Oil Cooler Mesin & Transmisi',
+    'Pendingin oli mesin & girboks di lower air intake bumper depan.', [0.0, 0.25, 1.92], [0.0, -0.52, 0.88],
+    { Posisi: 'Bawah Tengah', Fungsi: 'Engine Oil' });
+
+  // --- 7.7 FUEL TANK, BATTERY, FUSE BOX ---
+  const fuelTankGroup = new THREE.Group();
+  {
+    const tank = new THREE.Mesh(roundedBoxGeo(1.06, 0.18, 0.56, 0.04), mattePlasticMat);
+    tank.position.set(0, 0.28, -1.85);
+    fuelTankGroup.add(tank);
+    const pump = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.06, 14), glossBlackMat);
+    pump.position.set(-0.18, 0.39, -1.85);
+    fuelTankGroup.add(pump);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.20, 10), mattePlasticMat);
+    neck.rotation.z = Math.PI / 2;
+    neck.position.set(0.56, 0.33, -1.78);
+    fuelTankGroup.add(neck);
+    // Straps
+    [-0.28, 0.28].forEach(sz => {
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.19, 0.025), glossBlackMat);
+      strap.position.set(0, 0.28, -1.85 + sz);
+      fuelTankGroup.add(strap);
+    });
+  }
+  registerPart(fuelTankGroup, {
+    name: 'Fuel Tank 59L + Fuel Pump', category: 'ELECTRICAL',
+    desc: 'Tangki bahan bakar 59 liter di bawah jok belakang dengan modul pompa bahan bakar internal.',
+    explode: [0, -0.48, -0.25],
+    specs: { Kapasitas: '59 Liter', Posisi: 'Bawah Rear Seat' }
+  });
+
+  const batteryGroup = new THREE.Group();
+  {
+    const bat = new THREE.Mesh(roundedBoxGeo(0.34, 0.22, 0.24, 0.02), mattePlasticMat);
+    bat.position.set(-0.42, 0.42, -1.78);
+    batteryGroup.add(bat);
+    const termP = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.04, 8), redAccentMat);
+    termP.position.set(-0.30, 0.54, -1.72);
+    batteryGroup.add(termP);
+    const termN = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.04, 8), glossBlackMat);
+    termN.position.set(-0.54, 0.54, -1.72);
+    batteryGroup.add(termN);
+  }
+  registerPart(batteryGroup, {
+    name: 'Battery AGM 12V 90Ah', category: 'ELECTRICAL',
+    desc: 'Baterai AGM 12V 90Ah di kompartemen bagasi kanan untuk distribusi bobot 50:50.',
+    explode: [-0.38, 0.35, -0.68],
+    specs: { Tegangan: '12V', Tipe: 'AGM 90Ah' }
+  });
+
+  const fuseBoxGroup = new THREE.Group();
+  {
+    const fb = new THREE.Mesh(roundedBoxGeo(0.28, 0.14, 0.20, 0.015), glossBlackMat);
+    fb.position.set(0.42, 0.38, -1.78);
+    fuseBoxGroup.add(fb);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.02, 0.18), blueAccentMat);
+    lid.position.set(0.42, 0.455, -1.78);
+    fuseBoxGroup.add(lid);
+  }
+  registerPart(fuseBoxGroup, {
+    name: 'Fuse Box & Relay Distribution', category: 'ELECTRICAL',
+    desc: 'Kotak sekring & relay kelistrikan utama di sisi kiri bagasi belakang.',
+    explode: [0.38, 0.32, -0.68]
+  });
+
+  // --- 7.8 SUSPENSION STRUTS & CONTROL ARMS ---
+  function buildStrut(side, zPos) {
+    const g = new THREE.Group();
+    const xPos = side * 0.72;
+    for (let i = 0; i < 6; i++) {
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.013, 8, 18), yellowSpringMat);
+      coil.rotation.x = Math.PI / 2;
+      coil.position.set(xPos, 0.44 + i * 0.048, zPos);
+      g.add(coil);
+    }
+    const damper = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.42, 12), glossBlackMat);
+    damper.position.set(xPos, 0.56, zPos);
+    g.add(damper);
+    const topMount = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.048, 0.05, 12), engineMetalMat);
+    topMount.position.set(xPos, 0.77, zPos);
+    g.add(topMount);
+    return g;
+  }
+  [-1, 1].forEach(side => {
+    const label = side < 0 ? 'L' : 'R';
+    registerPart(buildStrut(side, 1.4285), {
+      name: `Suspension Strut Front (${label})`, category: 'CHASSIS',
+      desc: 'Coilover M Adaptive Suspension depan dengan pegas kuning & peredam elektronik.',
+      explode: [side * 0.55, 0.15, 0.22]
+    });
+    registerPart(buildStrut(side, -1.4285), {
+      name: `Suspension Strut Rear (${label})`, category: 'CHASSIS',
+      desc: 'Coilover M Adaptive Suspension belakang multi-link.',
+      explode: [side * 0.55, 0.15, -0.22]
+    });
+
+    const ca = new THREE.Group();
+    const arm = new THREE.Mesh(roundedBoxGeo(0.34, 0.035, 0.07, 0.01), engineMetalMat);
+    arm.position.set(side * 0.58, 0.29, 1.4285);
+    arm.rotation.y = side * 0.35;
+    ca.add(arm);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 10), glossBlackMat);
+    ball.position.set(side * 0.72, 0.29, 1.4285);
+    ca.add(ball);
+    registerPart(ca, {
+      name: `Suspension Control Arm (${label})`, category: 'CHASSIS',
+      desc: 'Lengan kontrol aluminium forged dengan ball joint presisi.',
+      explode: [side * 0.78, -0.25, 0.12]
+    });
+  });
+
+  // --- 7.9 FRONT BUMPER, SPLITTER, HONEYCOMB INTAKE, KIDNEY GRILLES ---
+  const frontBumperGroup = new THREE.Group();
+  {
+    const mainBar = new THREE.Mesh(roundedBoxGeo(1.86, 0.44, 0.24, 0.05), paintMat);
+    mainBar.position.set(0, 0.44, 2.25);
+    frontBumperGroup.add(mainBar);
+
+    const splitter = new THREE.Mesh(roundedBoxGeo(1.76, 0.035, 0.20, 0.015), carbonMat);
+    splitter.position.set(0, 0.21, 2.31);
+    frontBumperGroup.add(splitter);
+
+    // Carbon canards / corner splitters
+    [-0.78, 0.78].forEach(x => {
+      const canard = new THREE.Mesh(roundedBoxGeo(0.16, 0.025, 0.16, 0.01), carbonMat);
+      canard.position.set(x, 0.26, 2.34);
+      frontBumperGroup.add(canard);
+      const sideIntake = new THREE.Mesh(roundedBoxGeo(0.36, 0.24, 0.14, 0.025), honeycombMat);
+      sideIntake.position.set(x * 0.87, 0.36, 2.33);
+      frontBumperGroup.add(sideIntake);
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.22, 0.15), paintMat);
+      fin.position.set(x * 1.17, 0.36, 2.34);
+      frontBumperGroup.add(fin);
+    });
+
+    const badgeHolder = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.015, 20), glossBlackMat);
+    badgeHolder.rotation.x = Math.PI / 2;
+    badgeHolder.position.set(0, 0.67, 2.37);
+    frontBumperGroup.add(badgeHolder);
+    addDecalPlane(frontBumperGroup, 0, 0.67, 2.382, 0, 0, 0.085, 0.085, bmwLogoTex);
+
+    const radar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.02), glossBlackMat);
+    radar.position.set(0, 0.44, 2.41);
+    frontBumperGroup.add(radar);
+
+    // Tow hook cover circle
+    const tow = new THREE.Mesh(new THREE.CircleGeometry(0.032, 16), paintMat);
+    tow.position.set(0.55, 0.50, 2.375);
+    frontBumperGroup.add(tow);
+  }
+  registerPart(frontBumperGroup, {
+    name: 'Front Bumper + Carbon Splitter & Canards', category: 'BODY',
+    desc: 'Bumper depan M3 G80 dengan splitter carbon, canards aerodinamis, honeycomb intakes, radar ACC, dan tow hook cover.',
+    explode: [0, -0.10, 1.18],
+    specs: { Material: 'Aluminium + CFRP', Fitur: 'Air Curtains' }
+  });
+
+  // Iconic G80 Kidney Grilles L/R
+  [-1, 1].forEach(side => {
+    const label = side < 0 ? 'L' : 'R';
+    const kg = new THREE.Group();
+    const cx = side * 0.215;
+
+    const shape = new THREE.Shape();
+    shape.moveTo(-0.16, -0.28);
+    shape.quadraticCurveTo(-0.18, 0.0, -0.14, 0.28);
+    shape.quadraticCurveTo(0, 0.33, 0.14, 0.28);
+    shape.quadraticCurveTo(0.18, 0.0, 0.16, -0.28);
+    shape.quadraticCurveTo(0, -0.33, -0.16, -0.28);
+
+    const frameGeo = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.06, bevelEnabled: true, bevelSegments: 3, bevelSize: 0.018, bevelThickness: 0.018
+    });
+    frameGeo.center();
+    const frameMesh = new THREE.Mesh(frameGeo, glossBlackMat);
+    frameMesh.position.set(cx, 0.50, 2.34);
+    kg.add(frameMesh);
+
+    // Backing mesh
+    const backGeo = new THREE.PlaneGeometry(0.27, 0.52);
+    const backMesh = new THREE.Mesh(backGeo, honeycombMat);
+    backMesh.position.set(cx, 0.50, 2.33);
+    kg.add(backMesh);
+
+    // 14 horizontal double slats
+    for (let i = 0; i < 14; i++) {
+      const sy = -0.21 + i * 0.032;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.008, 0.032), glossBlackMat);
+      bar.position.set(cx, 0.50 + sy, 2.36);
+      kg.add(bar);
+    }
+
+    const vbar = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.48, 0.032), glossBlackMat);
+    vbar.position.set(cx, 0.50, 2.36);
+    kg.add(vbar);
+
+    if (side > 0) {
+      addDecalPlane(kg, cx + 0.03, 0.725, 2.388, 0, 0, 0.13, 0.05, m3BadgeTex);
+    }
+    registerPart(kg, {
+      name: `Kidney Grille (${label})`, category: 'BODY',
+      desc: 'Ginjal vertikal khas BMW M3 G80 dengan 14 bilah ganda gloss black, frame 3D, dan badge M3.',
+      explode: [side * 0.20, 0.05, 1.08],
+      specs: { Bilah: '14 Double Slats', Warna: 'Gloss Black' }
+    });
+  });
+
+  // Headlights L/R (Double Projector + Dual LED DRL + Blue Laser)
+  [-1, 1].forEach(side => {
+    const label = side < 0 ? 'L' : 'R';
+    const hl = new THREE.Group();
+    const hx = side * 0.66;
+
+    const housing = new THREE.Mesh(roundedBoxGeo(0.34, 0.14, 0.22, 0.03), glossBlackMat);
+    housing.position.set(hx, 0.65, 2.20);
+    housing.rotation.y = side * -0.18;
+    hl.add(housing);
+
+    const lens = new THREE.Mesh(roundedBoxGeo(0.33, 0.125, 0.21, 0.025), headlightGlassMat);
+    lens.position.set(hx, 0.65, 2.225);
+    lens.rotation.y = side * -0.18;
+    hl.add(lens);
+
+    // Dual projector lenses inside
+    [-0.08, 0.08].forEach(px => {
+      const proj = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 12), chromeMat);
+      proj.position.set(hx + px, 0.65, 2.29);
+      hl.add(proj);
+    });
+
+    // Dual angular DRL LED blades
+    [-0.075, 0.075].forEach(offset => {
+      const drl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.022, 0.03), ledWhiteMat);
+      drl.position.set(hx + offset, 0.66, 2.31);
+      drl.rotation.y = side * -0.18;
+      hl.add(drl);
+    });
+
+    // Laser Blue accent
+    const laser = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.022, 0.025), ledBlueMat);
+    laser.position.set(hx - side * 0.09, 0.635, 2.30);
+    hl.add(laser);
+
+    // Side amber marker
+    const amber = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.05, 0.06), amberMat);
+    amber.position.set(hx + side * 0.165, 0.65, 2.20);
+    hl.add(amber);
+
+    registerPart(hl, {
+      name: `Headlight BMW Laserlight (${label})`, category: 'BODY',
+      desc: 'Lampu depan Laserlight dengan proyektor ganda, DRL LED putih menyudut, dan aksen biru laser.',
+      explode: [side * 0.48, 0.12, 0.96],
+      specs: { Teknologi: 'BMW Laserlight', DRL: 'Dual Angular LED' }
+    });
+  });
+
+  // --- 7.10 HOOD (G80 POWER DOME) + WIPERS ---
+  const hoodGroup = new THREE.Group();
+  {
+    const shape = new THREE.Shape();
+    shape.moveTo(0.92, 0.91);
+    shape.quadraticCurveTo(1.55, 0.89, 2.16, 0.72);
+    shape.lineTo(2.16, 0.66);
+    shape.quadraticCurveTo(1.55, 0.81, 0.92, 0.84);
+    shape.closePath();
+    const hoodMain = new THREE.Mesh(extrudeAlongWidth(shape, 1.56, 0.02), paintMat);
+    hoodGroup.add(hoodMain);
+
+    [-0.32, 0.32].forEach(x => {
+      const bulgeShape = new THREE.Shape();
+      bulgeShape.moveTo(1.05, 0.89);
+      bulgeShape.quadraticCurveTo(1.55, 0.875, 2.08, 0.72);
+      bulgeShape.lineTo(2.05, 0.705);
+      bulgeShape.quadraticCurveTo(1.55, 0.855, 1.05, 0.87);
+      bulgeShape.closePath();
+      const bulge = new THREE.Mesh(extrudeAlongWidth(bulgeShape, 0.26, 0.015), paintMat);
+      bulge.position.x = x;
+      hoodGroup.add(bulge);
+    });
+
+    const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.01, 16), glossBlackMat);
+    badge.position.set(0, 0.745, 2.12);
+    badge.rotation.x = Math.PI / 2 - 0.2;
+    hoodGroup.add(badge);
+    addDecalPlane(hoodGroup, 0, 0.752, 2.125, 0, -0.2, 0.08, 0.08, bmwLogoTex);
+
+    // Hood vents / carbon louvers
+    [-0.38, 0.38].forEach(x => {
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.015, 0.04), glossBlackMat);
+      vent.position.set(x, 0.81, 1.50);
+      hoodGroup.add(vent);
+    });
+  }
+  registerPart(hoodGroup, {
+    name: 'Hood Aluminium + Twin Power Dome', category: 'BODY',
+    desc: 'Kap mesin aluminium G80 dengan dua tonjolan Power Dome, emblem BMW, dan ventilasi panas.',
+    explode: [0, 1.08, 0.36],
+    specs: { Material: 'Aluminium', Desain: 'Twin Power Dome' }
+  });
+
+  // Windshield Wipers
+  const wiperGroup = new THREE.Group();
+  {
+    [-0.32, 0.25].forEach((x, i) => {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.015, 0.02), glossBlackMat);
+      arm.position.set(x, 0.96, 0.88);
+      arm.rotation.y = i === 0 ? 0.18 : 0.12;
+      wiperGroup.add(arm);
+    });
+  }
+  registerPart(wiperGroup, {
+    name: 'Windshield Wipers', category: 'BODY',
+    desc: 'Lengan wiper kaca depan aerodinamis dengan nozzle semprot terintegrasi.',
+    explode: [0, 0.85, 0.40]
+  });
+
+  // --- 7.11 FRONT FENDERS + AIR BREATHER SIDE VENTS ---
+  [-1, 1].forEach(side => {
+    const label = side < 0 ? 'L' : 'R';
+    const fender = new THREE.Group();
+    const fx = side * 0.86;
+
+    const shape = new THREE.Shape();
+    shape.moveTo(0.95, 0.88);
+    shape.lineTo(2.18, 0.72);
+    shape.lineTo(2.18, 0.62);
+    shape.lineTo(1.80, 0.62);
+    shape.absarc(1.4285, 0.34, 0.39, -0.12, Math.PI + 0.12, false);
+    shape.lineTo(0.95, 0.32);
+    shape.closePath();
+
+    const fMesh = new THREE.Mesh(extrudeAlongWidth(shape, 0.16, 0.02), paintMat);
+    fMesh.position.x = fx;
+    fender.add(fMesh);
+
+    const archLip = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.03, 10, 26, Math.PI), paintMat);
+    archLip.rotation.y = Math.PI / 2;
+    archLip.position.set(fx + side * 0.045, 0.34, 1.4285);
+    fender.add(archLip);
+
+    // Side Air Breather Vent
+    const vent = new THREE.Group();
+    const ventFrame = new THREE.Mesh(roundedBoxGeo(0.035, 0.17, 0.25, 0.01), glossBlackMat);
+    ventFrame.position.set(fx + side * 0.085, 0.70, 0.86);
+    vent.add(ventFrame);
+    const ventBlade = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.14, 0.03), chromeMat);
+    ventBlade.position.set(fx + side * 0.10, 0.70, 0.88);
+    ventBlade.rotation.x = 0.25;
+    vent.add(ventBlade);
+    // M3 side badge
+    addDecalPlane(vent, fx + side * 0.095, 0.70, 0.79, side * Math.PI / 2, 0, 0.09, 0.035, m3BadgeTex);
+    fender.add(vent);
+
+    registerPart(fender, {
+      name: `Front Fender + Air Breather (${label})`, category: 'BODY',
+      desc: 'Spatbor depan aluminium dengan M Air Breather vent & badge M3 samping.',
+      explode: [side * 0.88, 0.25, 0.26]
+    });
+  });
+
+  // --- 7.12 CARBON ROOF + SHARK FIN ---
+  const roofGroup = new THREE.Group();
+  {
+    const shape = new THREE.Shape();
+    shape.moveTo(0.28, 1.37);
+    shape.quadraticCurveTo(-0.30, 1.46, -0.96, 1.36);
+    shape.lineTo(-0.96, 1.31);
+    shape.quadraticCurveTo(-0.30, 1.40, 0.28, 1.32);
+    shape.closePath();
+    const roofMesh = new THREE.Mesh(extrudeAlongWidth(shape, 1.26, 0.02), carbonMat);
+    roofGroup.add(roofMesh);
+
+    const centerDome = new THREE.Mesh(roundedBoxGeo(0.86, 0.025, 0.96, 0.01), carbonMat);
+    centerDome.position.set(0, 1.415, -0.34);
+    centerDome.rotation.x = 0.04;
+    roofGroup.add(centerDome);
+
+    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.085, 4), glossBlackMat);
+    fin.position.set(0, 1.43, -0.88);
+    fin.rotation.x = -0.45;
+    roofGroup.add(fin);
+  }
+  registerPart(roofGroup, {
+    name: 'Roof CFRP Carbon + Shark Fin', category: 'BODY',
+    desc: 'Atap CFRP Carbon Fiber Reinforced Plastic dengan kontur double-bubble dan antena shark fin.',
+    explode: [0, 1.28, -0.1],
+    specs: { Material: 'CFRP Carbon', Bobot: '-6 kg' }
+  });
+
+  // --- 7.13 GREENHOUSE GLASS & PILLARS ---
+  const glassGroup = new THREE.Group();
+  {
+    const ws = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.02, 0.86), glassMat);
+    ws.position.set(0, 1.16, 0.60);
+    ws.rotation.x = -0.62;
+    glassGroup.add(ws);
+
+    const rw = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.02, 0.82), glassMat);
+    rw.position.set(0, 1.17, -1.30);
+    rw.rotation.x = 0.58;
+    glassGroup.add(rw);
+
+    [-0.73, 0.73].forEach(x => {
+      const sideWin = new THREE.Mesh(roundedBoxGeo(0.02, 0.36, 1.82, 0.02), glassMat);
+      sideWin.position.set(x, 1.14, -0.32);
+      glassGroup.add(sideWin);
+
+      const aPillar = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.62, 0.05), glossBlackMat);
+      aPillar.position.set(x, 1.16, 0.62);
+      aPillar.rotation.x = -0.60;
+      glassGroup.add(aPillar);
+
+      const bPillar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.46, 0.09), glossBlackMat);
+      bPillar.position.set(x, 1.13, -0.14);
+      glassGroup.add(bPillar);
+
+      const cPillar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.52, 0.08), glossBlackMat);
+      cPillar.position.set(x, 1.15, -1.12);
+      cPillar.rotation.x = 0.45;
+      glassGroup.add(cPillar);
+    });
+  }
+  registerPart(glassGroup, {
+    name: 'Windshield & Greenhouse Glass', category: 'BODY',
+    desc: 'Kaca akustik depan/belakang/samping dengan pilar A/B/C Shadowline gloss black.',
+    explode: [0, 0.78, 0]
+  });
+
+  // --- 7.14 DOORS, SIDE SKIRTS, M WING MIRRORS ---
+  [-1, 1].forEach(side => {
+    const label = side < 0 ? 'L' : 'R';
+
+    // Front Door
+    const fDoor = new THREE.Group();
+    const dx = side * 0.88;
+    const fShape = new THREE.Shape();
+    fShape.moveTo(0.92, 0.32);
+    fShape.lineTo(0.92, 0.91);
+    fShape.lineTo(-0.12, 0.92);
+    fShape.lineTo(-0.12, 0.33);
+    fShape.closePath();
+    const fDoorMesh = new THREE.Mesh(extrudeAlongWidth(fShape, 0.12, 0.02), paintMat);
+    fDoorMesh.position.x = dx;
+    fDoor.add(fDoorMesh);
+
+    const fHandle = new THREE.Mesh(roundedBoxGeo(0.025, 0.028, 0.16, 0.008), glossBlackMat);
+    fHandle.position.set(dx + side * 0.07, 0.82, 0.02);
+    fDoor.add(fHandle);
+
+    const crease = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.025, 0.98), paintMat);
+    crease.position.set(dx + side * 0.068, 0.68, 0.40);
+    fDoor.add(crease);
+
+    registerPart(fDoor, {
+      name: `Front Door (${label})`, category: 'BODY',
+      desc: 'Pintu depan aluminium dengan flush handle gloss black & karakter line.',
+      explode: [side * 1.08, 0.15, 0.15]
+    });
+
+    // Rear Door
+    const rDoor = new THREE.Group();
+    const rShape = new THREE.Shape();
+    rShape.moveTo(-0.12, 0.33);
+    rShape.lineTo(-0.12, 0.92);
+    rShape.lineTo(-0.96, 0.93);
+    rShape.lineTo(-0.92, 0.36);
+    rShape.quadraticCurveTo(-0.82, 0.34, -0.78, 0.50);
+    rShape.lineTo(-1.06, 0.50);
+    rShape.lineTo(-1.06, 0.36);
+    rShape.closePath();
+    const rDoorMesh = new THREE.Mesh(extrudeAlongWidth(rShape, 0.12, 0.02), paintMat);
+    rDoorMesh.position.x = side * 0.87;
+    rDoor.add(rDoorMesh);
+
+    const rHandle = new THREE.Mesh(roundedBoxGeo(0.025, 0.028, 0.16, 0.008), glossBlackMat);
+    rHandle.position.set(side * 0.87 + side * 0.07, 0.82, -0.30);
+    rDoor.add(rHandle);
+
+    registerPart(rDoor, {
+      name: `Rear Door (${label})`, category: 'BODY',
+      desc: 'Pintu belakang aluminium dengan lekukan rumah roda belakang.',
+      explode: [side * 0.98, 0.15, -0.25]
+    });
+
+    // Side Skirt Carbon + Sill Plate
+    const skirt = new THREE.Group();
+    const skirtMesh = new THREE.Mesh(roundedBoxGeo(0.09, 0.095, 1.82, 0.02), carbonMat);
+    skirtMesh.position.set(side * 0.89, 0.22, 0.0);
+    skirt.add(skirtMesh);
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.72), glossBlackMat);
+    sill.position.set(side * 0.78, 0.30, 0.0);
+    skirt.add(sill);
+    registerPart(skirt, {
+      name: `Side Skirt Carbon + Door Sill (${label})`, category: 'BODY',
+      desc: 'Side skirt carbon fiber dengan illuminated door sill plate "BMW M3".',
+      explode: [side * 0.88, -0.25, 0]
+    });
+
+    // M Carbon Wing Mirror
+    const mirror = new THREE.Group();
+    const mStem = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.06), glossBlackMat);
+    mStem.position.set(side * 0.88, 0.95, 0.76);
+    mirror.add(mStem);
+    const mCap = new THREE.Mesh(roundedBoxGeo(0.14, 0.085, 0.11, 0.025), carbonMat);
+    mCap.position.set(side * 0.98, 0.99, 0.75);
+    mirror.add(mCap);
+    const mGlass = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.065, 0.01), chromeMat);
+    mGlass.position.set(side * 0.98, 0.99, 0.695);
+    mirror.add(mGlass);
+    // Mirror indicator strip
+    const ind = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.012, 0.015), ledWhiteMat);
+    ind.position.set(side * 0.98, 0.96, 0.70);
+    mirror.add(ind);
+    registerPart(mirror, {
+      name: `Side Mirror M Carbon (${label})`, category: 'BODY',
+      desc: 'Spion M aerodinamis double-arm dengan cover CFRP carbon & lampu sein LED.',
+      explode: [side * 0.88, 0.36, 0.56]
+    });
+  });
+
+  // --- 7.15 REAR FENDERS, TRUNK, SPOILER, WING, TAILLIGHTS, REAR BUMPER, DIFFUSER, EXHAUST TIPS ---
+  [-1, 1].forEach(side => {
+    const label = side < 0 ? 'L' : 'R';
+    const rf = new THREE.Group();
+    const fx = side * 0.88;
+
+    const shape = new THREE.Shape();
+    shape.moveTo(-1.02, 0.92);
+    shape.lineTo(-2.28, 0.86);
+    shape.lineTo(-2.28, 0.62);
+    shape.lineTo(-1.85, 0.62);
+    shape.absarc(-1.4285, 0.34, 0.41, 0, Math.PI, false);
+    shape.lineTo(-1.02, 0.50);
+    shape.closePath();
+
+    const rfMesh = new THREE.Mesh(extrudeAlongWidth(shape, 0.18, 0.02), paintMat);
+    rfMesh.position.x = fx;
+    rf.add(rfMesh);
+
+    const archLip = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.032, 10, 26, Math.PI), paintMat);
+    archLip.rotation.y = Math.PI / 2;
+    archLip.position.set(fx + side * 0.05, 0.34, -1.4285);
+    rf.add(archLip);
+
+    registerPart(rf, {
+      name: `Rear Fender Wide Haunch (${label})`, category: 'BODY',
+      desc: 'Spatbor belakang lebar (widebody haunch) khas M3 untuk roda 285mm.',
+      explode: [side * 0.98, 0.25, -0.25]
+    });
+  });
+
+  // Trunk Lid + License Plate + M3 Competition Badge
+  const trunkGroup = new THREE.Group();
+  {
+    const shape = new THREE.Shape();
+    shape.moveTo(-1.55, 0.90);
+    shape.quadraticCurveTo(-2.05, 0.87, -2.32, 0.74);
+    shape.lineTo(-2.32, 0.62);
+    shape.quadraticCurveTo(-2.05, 0.74, -1.55, 0.76);
+    shape.closePath();
+    const trunkMesh = new THREE.Mesh(extrudeAlongWidth(shape, 1.50, 0.02), paintMat);
+    trunkGroup.add(trunkMesh);
+
+    const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.012, 16), glossBlackMat);
+    badge.position.set(0, 0.79, -2.31);
+    badge.rotation.x = Math.PI / 2 + 0.2;
+    trunkGroup.add(badge);
+    addDecalPlane(trunkGroup, 0, 0.795, -2.315, Math.PI, -0.2, 0.08, 0.08, bmwLogoTex);
+    addDecalPlane(trunkGroup, 0.42, 0.76, -2.32, Math.PI, -0.15, 0.12, 0.045, m3BadgeTex);
+
+    // Rear License Plate
+    addDecalPlane(trunkGroup, 0, 0.66, -2.34, Math.PI, -0.05, 0.44, 0.11, plateTex);
+  }
+  registerPart(trunkGroup, {
+    name: 'Trunk Lid + Badge M3 + Plate', category: 'BODY',
+    desc: 'Tutup bagasi aluminium dengan emblem BMW, badge M3, dan plat nomor.',
+    explode: [0, 0.98, -0.88]
+  });
+
+  const spoilerGroup = new THREE.Group();
+  {
+    const lip = new THREE.Mesh(roundedBoxGeo(1.38, 0.035, 0.14, 0.012), carbonMat);
+    lip.position.set(0, 0.895, -2.24);
+    lip.rotation.x = 0.22;
+    spoilerGroup.add(lip);
+  }
+  registerPart(spoilerGroup, {
+    name: 'Spoiler Trunk Lip Carbon', category: 'BODY',
+    desc: 'Ducktail spoiler carbon fiber di tepi tutup bagasi.',
+    explode: [0, 1.18, -1.08]
+  });
+
+  const rearWingGroup = new THREE.Group();
+  {
+    const wingPlane = new THREE.Mesh(roundedBoxGeo(1.46, 0.03, 0.25, 0.01), carbonMat);
+    wingPlane.position.set(0, 1.14, -2.08);
+    wingPlane.rotation.x = 0.12;
+    rearWingGroup.add(wingPlane);
+    [-0.48, 0.48].forEach(x => {
+      const stand = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.22, 0.14), glossBlackMat);
+      stand.position.set(x, 1.03, -2.08);
+      rearWingGroup.add(stand);
+    });
+    [-0.73, 0.73].forEach(x => {
+      const endplate = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.15, 0.27), carbonMat);
+      endplate.position.set(x, 1.15, -2.08);
+      rearWingGroup.add(endplate);
+    });
+  }
+  registerPart(rearWingGroup, {
+    name: 'Rear Wing M Performance (Optional)', category: 'BODY',
+    desc: 'Sayap belakang GT carbon fiber opsional dengan endplate & upright struts.',
+    explode: [0, 1.58, -1.28]
+  });
+
+  // Taillights L/R
+  [-1, 1].forEach(side => {
+    const label = side < 0 ? 'L' : 'R';
+    const tl = new THREE.Group();
+    const tx = side * 0.63;
+
+    const housing = new THREE.Mesh(roundedBoxGeo(0.42, 0.12, 0.18, 0.025), glossBlackMat);
+    housing.position.set(tx, 0.80, -2.24);
+    tl.add(housing);
+
+    const outerLens = new THREE.Mesh(roundedBoxGeo(0.41, 0.11, 0.17, 0.02), headlightGlassMat);
+    outerLens.position.set(tx, 0.80, -2.25);
+    tl.add(outerLens);
+
+    const mainBar = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.032, 0.04), taillightRedMat);
+    mainBar.position.set(tx, 0.83, -2.325);
+    tl.add(mainBar);
+
+    const curveBar = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.095, 0.04), taillightRedMat);
+    curveBar.position.set(tx - side * 0.17, 0.79, -2.32);
+    tl.add(curveBar);
+
+    const innerL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.022, 0.03), taillightRedMat);
+    innerL.position.set(tx + side * 0.06, 0.78, -2.325);
+    tl.add(innerL);
+
+    registerPart(tl, {
+      name: `Taillight LED 3D (${label})`, category: 'BODY',
+      desc: 'Lampu belakang LED 3D L-shaped smoked dengan garis cahaya merah menyala.',
+      explode: [side * 0.58, 0.15, -0.98]
+    });
+  });
+
+  // Rear Bumper
+  const rearBumperGroup = new THREE.Group();
+  {
+    const bar = new THREE.Mesh(roundedBoxGeo(1.86, 0.42, 0.24, 0.05), paintMat);
+    bar.position.set(0, 0.44, -2.26);
+    rearBumperGroup.add(bar);
+
+    // Corner vertical reflectors
+    [-0.78, 0.78].forEach(x => {
+      const refl = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.11, 0.02), taillightRedMat);
+      refl.position.set(x, 0.39, -2.388);
+      rearBumperGroup.add(refl);
+    });
+    // Rear tow hook cover
+    const tow = new THREE.Mesh(new THREE.CircleGeometry(0.03, 14), paintMat);
+    tow.position.set(-0.58, 0.50, -2.38);
+    tow.rotation.y = Math.PI;
+    rearBumperGroup.add(tow);
+  }
+  registerPart(rearBumperGroup, {
+    name: 'Rear Bumper', category: 'BODY',
+    desc: 'Bumper belakang dengan reflektor vertikal dan penutup tow hook.',
+    explode: [0, -0.10, -1.18]
+  });
+
+  // Rear Diffuser Carbon
+  const diffuserGroup = new THREE.Group();
+  {
+    const plate = new THREE.Mesh(roundedBoxGeo(1.42, 0.16, 0.16, 0.025), glossBlackMat);
+    plate.position.set(0, 0.27, -2.32);
+    diffuserGroup.add(plate);
+
+    for (let i = -2; i <= 2; i++) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.16, 0.21), carbonMat);
+      fin.position.set(i * 0.21, 0.24, -2.35);
+      diffuserGroup.add(fin);
+    }
+  }
+  registerPart(diffuserGroup, {
+    name: 'Rear Diffuser Carbon 5-Fin', category: 'BODY',
+    desc: 'Diffuser belakang carbon fiber dengan 5 sirip vertikal pengarah aliran udara.',
+    explode: [0, -0.32, -1.08]
+  });
+
+  // Quad Exhaust Tips L/R
+  [-1, 1].forEach(side => {
+    const label = side < 0 ? 'L' : 'R';
+    const ex = new THREE.Group();
+    [-0.095, 0.095].forEach(offset => {
+      const pipe = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.042, 0.045, 0.18, 20, 1, true),
+        darkChromeMat
+      );
+      pipe.rotation.x = Math.PI / 2;
+      pipe.position.set(side * 0.52 + offset, 0.245, -2.37);
+      ex.add(pipe);
+      const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.02, 16), mattePlasticMat);
+      inner.rotation.x = Math.PI / 2;
+      inner.position.set(side * 0.52 + offset, 0.245, -2.38);
+      ex.add(inner);
+    });
+    registerPart(ex, {
+      name: `Exhaust Tips Quad 100mm (${label})`, category: 'BODY',
+      desc: 'Sepasang ujung knalpot 100mm black chrome (total quad exhaust khas M3).',
+      explode: [side * 0.18, -0.26, -1.15]
+    });
+  });
+
+  // --- 7.16 WHEELS, TIRES, CROSS-DRILLED ROTORS & RED 6-PISTON M CALIPERS ---
+  function buildWheelCorner(side, zAxle, isFront) {
+    const labelSide = side < 0 ? 'L' : 'R';
+    const labelPos = isFront ? 'Front 19"' : 'Rear 20"';
+    const xPos = side * 0.81;
+    const radiusWheel = isFront ? 0.34 : 0.345;
+
+    // 1. Rim + Y-Spokes + 5 Lug Bolts + Valve Stem
+    const wheelGroup = new THREE.Group();
+    wheelGroup.position.set(xPos, radiusWheel, zAxle);
+
+    const barrel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.245, 0.245, 0.22, 28, 1, true),
+      rimBlackMat
+    );
+    barrel.rotation.z = Math.PI / 2;
+    wheelGroup.add(barrel);
+
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.242, 0.017, 12, 32), rimBlackMat);
+    lip.rotation.y = Math.PI / 2;
+    lip.position.x = side * 0.10;
+    wheelGroup.add(lip);
+
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.06, 16), glossBlackMat);
+    hub.rotation.z = Math.PI / 2;
+    wheelGroup.add(hub);
+    addDecalPlane(wheelGroup, side * 0.115, 0, 0, side * Math.PI / 2, 0, 0.068, 0.068, bmwLogoTex);
+
+    // 5 Lug bolts around center cap
+    for (let b = 0; b < 5; b++) {
+      const a = (b / 5) * Math.PI * 2;
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.025, 6), chromeMat);
+      bolt.rotation.z = Math.PI / 2;
+      bolt.position.set(side * 0.095, Math.sin(a) * 0.042, Math.cos(a) * 0.042);
+      wheelGroup.add(bolt);
+    }
+
+    // Valve stem
+    const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.035, 6), glossBlackMat);
+    valve.rotation.z = Math.PI / 2;
+    valve.position.set(side * 0.10, -0.18, 0.04);
+    wheelGroup.add(valve);
+
+    // 5 Double Y-Spokes
+    for (let i = 0; i < 5; i++) {
+      const baseAngle = (i / 5) * Math.PI * 2;
+      [-0.13, 0.13].forEach(deltaAngle => {
+        const a = baseAngle + deltaAngle;
+        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.012, 0.22), rimBlackMat);
+        spoke.position.set(side * 0.095, Math.sin(a) * 0.14, Math.cos(a) * 0.14);
+        spoke.rotation.x = -a;
+        wheelGroup.add(spoke);
+      });
+    }
+    registerPart(wheelGroup, {
+      name: `Wheel M Forged Double-Spoke ${labelPos} (${labelSide})`,
+      category: 'WHEELS',
+      desc: `Velg forged M Double-Spoke Jet Black dengan 5 lug bolt krom, center cap BMW, dan valve stem.`,
+      explode: [side * 1.15, 0.05, isFront ? 0.15 : -0.15],
+      specs: { Ukuran: isFront ? '19 inci' : '20 inci', Tipe: 'Forged Y-Spoke' }
+    });
+
+    // 2. Tire
+    const tireGroup = new THREE.Group();
+    tireGroup.position.set(xPos, radiusWheel, zAxle);
+    const tireOuter = new THREE.Mesh(
+      new THREE.CylinderGeometry(radiusWheel, radiusWheel, 0.265, 32, 1, true),
+      tireRubberMat
+    );
+    tireOuter.rotation.z = Math.PI / 2;
+    tireGroup.add(tireOuter);
+    [-0.132, 0.132].forEach(tx => {
+      const sidewall = new THREE.Mesh(new THREE.RingGeometry(0.235, radiusWheel, 32), tireRubberMat);
+      sidewall.rotation.y = Math.PI / 2;
+      sidewall.position.x = tx;
+      if (tx < 0) sidewall.rotation.x = Math.PI;
+      tireGroup.add(sidewall);
+    });
+    registerPart(tireGroup, {
+      name: `Tire ${isFront ? '275/35ZR19' : '285/30ZR20'} (${labelPos} ${labelSide})`,
+      category: 'WHEELS',
+      desc: 'Ban performa tinggi dengan tapak asimetris dan kompon semi-slick.',
+      explode: [side * 1.38, 0.02, isFront ? 0.20 : -0.20]
+    });
+
+    // 3. Cross-Drilled Brake Disc + Dust Shield
+    const discGroup = new THREE.Group();
+    discGroup.position.set(xPos - side * 0.02, radiusWheel, zAxle);
+    const rotor = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.195, 0.032, 28), discMetalMat);
+    rotor.rotation.z = Math.PI / 2;
+    discGroup.add(rotor);
+    const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.055, 18), glossBlackMat);
+    hat.rotation.z = Math.PI / 2;
+    discGroup.add(hat);
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.036, 6), mattePlasticMat);
+      hole.rotation.z = Math.PI / 2;
+      hole.position.set(0, Math.sin(a) * 0.145, Math.cos(a) * 0.145);
+      discGroup.add(hole);
+    }
+    // Backing dust shield
+    const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.008, 24), glossBlackMat);
+    shield.rotation.z = Math.PI / 2;
+    shield.position.x = -side * 0.04;
+    discGroup.add(shield);
+
+    registerPart(discGroup, {
+      name: `Brake Disc Cross-Drilled (${labelPos} ${labelSide})`,
+      category: 'WHEELS',
+      desc: 'Cakram rem M Compound floating cross-drilled & ventilated dengan pelindung debu.',
+      explode: [side * 1.62, 0.0, isFront ? 0.25 : -0.25],
+      specs: { Diameter: isFront ? '380 mm' : '370 mm', Tipe: 'Cross-Drilled' }
+    });
+
+    // 4. Red M Compound Caliper + M Logo Decal
+    const calGroup = new THREE.Group();
+    calGroup.position.set(xPos, radiusWheel, zAxle);
+    const caliper = new THREE.Mesh(roundedBoxGeo(0.075, 0.16, 0.095, 0.02), caliperRedMat);
+    caliper.position.set(side * 0.015, 0.04, -0.155);
+    calGroup.add(caliper);
+    addDecalPlane(calGroup, side * 0.054, 0.04, -0.155, side * Math.PI / 2, 0, 0.075, 0.045, caliperLogoTex);
+
+    const caliperFront = new THREE.Mesh(roundedBoxGeo(0.075, 0.15, 0.065, 0.02), caliperRedMat);
+    caliperFront.position.set(side * 0.015, 0.04, 0.155);
+    calGroup.add(caliperFront);
+
+    registerPart(calGroup, {
+      name: `M Compound Brake Caliper Red (${labelPos} ${labelSide})`,
+      category: 'WHEELS',
+      desc: 'Kaliper rem 6-piston depan / single-piston belakang warna M Red dengan logo M.',
+      explode: [side * 1.50, -0.12, isFront ? 0.30 : -0.30]
+    });
+  }
+  [-1, 1].forEach(side => {
+    buildWheelCorner(side, 1.4285, true);
+    buildWheelCorner(side, -1.4285, false);
+  });
+
+  // --- 7.17 INTERIOR: DASHBOARD, CURVED DISPLAY, CLUSTER, STEERING, CONSOLE, SEATS, PEDALS, BELTS ---
+  const dashGroup = new THREE.Group();
+  {
+    const dashMain = new THREE.Mesh(roundedBoxGeo(1.54, 0.26, 0.46, 0.04), leatherMat);
+    dashMain.position.set(0, 0.84, 0.68);
+    dashGroup.add(dashMain);
+
+    const trim = new THREE.Mesh(roundedBoxGeo(1.42, 0.06, 0.03, 0.01), carbonMat);
+    trim.position.set(0, 0.83, 0.44);
+    dashGroup.add(trim);
+
+    const screenFrame = new THREE.Mesh(roundedBoxGeo(0.64, 0.15, 0.025, 0.01), glossBlackMat);
+    screenFrame.position.set(-0.08, 0.98, 0.48);
+    screenFrame.rotation.y = -0.18;
+    dashGroup.add(screenFrame);
+
+    // iDrive 8 Control Display
+    const idriveScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.29, 0.13),
+      new THREE.MeshBasicMaterial({ map: idriveTex })
+    );
+    idriveScreen.position.set(0.09, 0.98, 0.462);
+    idriveScreen.rotation.y = Math.PI - 0.18;
+    dashGroup.add(idriveScreen);
+
+    // Air vents + ambient light strip
+    [-0.48, 0.38].forEach(x => {
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.02), glossBlackMat);
+      vent.position.set(x, 0.83, 0.445);
+      dashGroup.add(vent);
+    });
+    const ambStrip = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.012, 0.015), blueAccentMat);
+    ambStrip.position.set(0, 0.785, 0.445);
+    dashGroup.add(ambStrip);
+
+    const glove = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.12, 0.015), mattePlasticMat);
+    glove.position.set(0.42, 0.74, 0.445);
+    dashGroup.add(glove);
+  }
+  registerPart(dashGroup, {
+    name: 'Dashboard + BMW Curved Display iDrive 8', category: 'INTERIOR',
+    desc: 'Dasbor M dengan layar melengkung BMW Curved Display (12.3" + 14.9") dan ambient lighting.',
+    explode: [0, 0.64, 0.26],
+    specs: { Layar: '12.3" + 14.9" Curved', Sistem: 'iDrive 8' }
+  });
+
+  const clusterGroup = new THREE.Group();
+  {
+    const housing = new THREE.Mesh(roundedBoxGeo(0.34, 0.14, 0.03, 0.01), glossBlackMat);
+    housing.position.set(-0.32, 0.985, 0.45);
+    housing.rotation.y = 0.08;
+    clusterGroup.add(housing);
+
+    const display = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.30, 0.125),
+      new THREE.MeshBasicMaterial({ map: clusterTex })
+    );
+    display.position.set(-0.32, 0.985, 0.432);
+    display.rotation.y = Math.PI + 0.08;
+    clusterGroup.add(display);
+  }
+  registerPart(clusterGroup, {
+    name: 'Instrument Cluster Digital 12.3"', category: 'INTERIOR',
+    desc: 'Panel instrumen digital M dengan shift light, RPM, kecepatan, dan mode M xDrive.',
+    explode: [-0.26, 0.78, 0.16]
+  });
+
+  // Steering Wheel
+  const steeringGroup = new THREE.Group();
+  {
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.022, 14, 36), alcantaraMat);
+    rim.position.set(-0.32, 0.82, 0.26);
+    rim.rotation.x = 0.25;
+    steeringGroup.add(rim);
+
+    const topMarker = new THREE.Mesh(new THREE.TorusGeometry(0.023, 0.0235, 10, 10, Math.PI * 0.35), redAccentMat);
+    topMarker.position.set(-0.32, 0.985, 0.218);
+    topMarker.rotation.x = 0.25 + Math.PI / 2 - 0.2;
+    steeringGroup.add(topMarker);
+
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.072, 0.045, 18), leatherMat);
+    hub.rotation.x = Math.PI / 2 + 0.25;
+    hub.position.set(-0.32, 0.82, 0.255);
+    steeringGroup.add(hub);
+    addDecalPlane(steeringGroup, -0.32, 0.822, 0.232, Math.PI, -0.25, 0.06, 0.06, bmwLogoTex);
+
+    [-1, 1].forEach(s => {
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.028, 0.02), carbonMat);
+      spoke.position.set(-0.32 + s * 0.085, 0.80, 0.255);
+      steeringGroup.add(spoke);
+      const paddle = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.075, 0.01), engineMetalMat);
+      paddle.position.set(-0.32 + s * 0.14, 0.82, 0.30);
+      steeringGroup.add(paddle);
+    });
+    const bottomSpoke = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.13, 0.02), carbonMat);
+    bottomSpoke.position.set(-0.32, 0.73, 0.275);
+    steeringGroup.add(bottomSpoke);
+
+    // M1 / M2 buttons on wheel
+    const m1Btn = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.02, 8), redAccentMat);
+    m1Btn.rotation.x = Math.PI / 2; m1Btn.position.set(-0.40, 0.81, 0.242);
+    const m2Btn = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.02, 8), blueAccentMat);
+    m2Btn.rotation.x = Math.PI / 2; m2Btn.position.set(-0.36, 0.81, 0.242);
+    steeringGroup.add(m1Btn, m2Btn);
+  }
+  registerPart(steeringGroup, {
+    name: 'Steering Wheel M Alcantara + Paddles', category: 'INTERIOR',
+    desc: 'Setir M Sport Alcantara dengan marka merah jam 12, paddle shift aluminium, tombol M1/M2, dan emblem BMW.',
+    explode: [-0.32, 0.55, -0.36]
+  });
+
+  // Center Console
+  const consoleGroup = new THREE.Group();
+  {
+    const bodyConsole = new THREE.Mesh(roundedBoxGeo(0.28, 0.28, 1.15, 0.03), leatherMat);
+    bodyConsole.position.set(0, 0.44, 0.0);
+    consoleGroup.add(bodyConsole);
+
+    const carbonTop = new THREE.Mesh(roundedBoxGeo(0.26, 0.025, 0.82, 0.01), carbonMat);
+    carbonTop.position.set(0, 0.585, -0.05);
+    consoleGroup.add(carbonTop);
+
+    // M Gear Selector
+    const gearBase = new THREE.Mesh(roundedBoxGeo(0.085, 0.045, 0.11, 0.015), glossBlackMat);
+    gearBase.position.set(0, 0.615, 0.08);
+    consoleGroup.add(gearBase);
+    const gearKnob = new THREE.Mesh(roundedBoxGeo(0.055, 0.035, 0.065, 0.01), carbonMat);
+    gearKnob.position.set(0, 0.648, 0.08);
+    consoleGroup.add(gearKnob);
+
+    // iDrive Controller
+    const iDriveCtrl = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.03, 18), glossBlackMat);
+    iDriveCtrl.position.set(0, 0.612, -0.16);
+    consoleGroup.add(iDriveCtrl);
+
+    // Red Start/Stop Button
+    const startBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.015, 12), redAccentMat);
+    startBtn.position.set(0.06, 0.602, 0.19);
+    consoleGroup.add(startBtn);
+
+    // M1/M2 buttons
+    const m1 = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.01, 0.022), redAccentMat);
+    m1.position.set(-0.05, 0.602, 0.20); consoleGroup.add(m1);
+    const m2 = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.01, 0.022), blueAccentMat);
+    m2.position.set(-0.05, 0.602, 0.165); consoleGroup.add(m2);
+
+    // Cupholders
+    [-0.06, 0.06].forEach(cx => {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.02, 12), mattePlasticMat);
+      cup.position.set(cx, 0.595, 0.30);
+      consoleGroup.add(cup);
+    });
+
+    const armrest = new THREE.Mesh(roundedBoxGeo(0.25, 0.06, 0.34, 0.025), leatherMat);
+    armrest.position.set(0, 0.60, -0.38);
+    consoleGroup.add(armrest);
+  }
+  registerPart(consoleGroup, {
+    name: 'Center Console Carbon + M Selector', category: 'INTERIOR',
+    desc: 'Konsol tengah carbon dengan tuas M Steptronic, iDrive dial, tombol starter merah, M1/M2, dan cupholders.',
+    explode: [0, 0.44, -0.16]
+  });
+
+  // Rear AC Vents + Rear Console
+  const rearConsoleGroup = new THREE.Group();
+  {
+    const rc = new THREE.Mesh(roundedBoxGeo(0.24, 0.20, 0.22, 0.025), mattePlasticMat);
+    rc.position.set(0, 0.50, -0.54);
+    rearConsoleGroup.add(rc);
+    [-0.05, 0.05].forEach(vx => {
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.04, 0.015), glossBlackMat);
+      vent.position.set(vx, 0.54, -0.65);
+      rearConsoleGroup.add(vent);
+    });
+  }
+  registerPart(rearConsoleGroup, {
+    name: 'Rear AC Vents & Climate Console', category: 'INTERIOR',
+    desc: 'Konsol tengah belakang dengan dua ventilasi AC independen.',
+    explode: [0, 0.30, -0.45]
+  });
+
+  // Front M Carbon Bucket Seats L/R
+  [-0.40, 0.40].forEach(xPos => {
+    const label = xPos < 0 ? 'L' : 'R';
+    const seatGroup = new THREE.Group();
+
+    const shell = new THREE.Mesh(roundedBoxGeo(0.48, 0.68, 0.10, 0.04), carbonMat);
+    shell.position.set(xPos, 0.78, -0.22);
+    shell.rotation.x = -0.18;
+    seatGroup.add(shell);
+
+    const cushion = new THREE.Mesh(roundedBoxGeo(0.44, 0.11, 0.48, 0.035), alcantaraMat);
+    cushion.position.set(xPos, 0.46, -0.08);
+    seatGroup.add(cushion);
+
+    [-0.20, 0.20].forEach(bx => {
+      const bolster = new THREE.Mesh(roundedBoxGeo(0.07, 0.12, 0.44, 0.025), leatherMat);
+      bolster.position.set(xPos + bx, 0.50, -0.08);
+      seatGroup.add(bolster);
+    });
+
+    const backPad = new THREE.Mesh(roundedBoxGeo(0.32, 0.58, 0.09, 0.03), alcantaraMat);
+    backPad.position.set(xPos, 0.80, -0.17);
+    backPad.rotation.x = -0.18;
+    seatGroup.add(backPad);
+
+    [-0.21, 0.21].forEach(bx => {
+      const sideBolster = new THREE.Mesh(roundedBoxGeo(0.08, 0.55, 0.14, 0.03), leatherMat);
+      sideBolster.position.set(xPos + bx, 0.80, -0.14);
+      sideBolster.rotation.x = -0.18;
+      seatGroup.add(sideBolster);
+    });
+
+    const headrest = new THREE.Mesh(roundedBoxGeo(0.24, 0.20, 0.10, 0.03), leatherMat);
+    headrest.position.set(xPos, 1.16, -0.28);
+    seatGroup.add(headrest);
+
+    // M Tricolor Stripes
+    [-0.018, 0, 0.018].forEach((sx, i) => {
+      const stripeMat = i === 0 ? lightBlueAccentMat : (i === 1 ? blueAccentMat : redAccentMat);
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.22, 0.015), stripeMat);
+      st.position.set(xPos + sx, 1.02, -0.275);
+      seatGroup.add(st);
+    });
+
+    // Illuminated M3 logo in headrest + seat rail
+    addDecalPlane(seatGroup, xPos, 1.16, -0.332, Math.PI, 0, 0.06, 0.028, m3BadgeTex);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.04, 0.44), engineMetalMat);
+    rail.position.set(xPos, 0.36, -0.08);
+    seatGroup.add(rail);
+
+    // 3-point Seatbelt strap
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.62, 0.012), mattePlasticMat);
+    belt.position.set(xPos - 0.24, 0.82, -0.16);
+    belt.rotation.z = 0.12;
+    seatGroup.add(belt);
+
+    registerPart(seatGroup, {
+      name: `Front Seat M Carbon Bucket (${label})`, category: 'INTERIOR',
+      desc: 'Jok bucket M Carbon dengan bolster tinggi, celah carbon di sandaran kepala, logo M menyala, dan sabuk pengaman.',
+      explode: [xPos > 0 ? 0.44 : -0.44, 0.50, -0.18]
+    });
+  });
+
+  // Rear Seats
+  const rearSeatGroup = new THREE.Group();
+  {
+    const benchBase = new THREE.Mesh(roundedBoxGeo(1.18, 0.15, 0.48, 0.04), alcantaraMat);
+    benchBase.position.set(0, 0.48, -0.82);
+    rearSeatGroup.add(benchBase);
+
+    const benchBack = new THREE.Mesh(roundedBoxGeo(1.18, 0.54, 0.12, 0.04), leatherMat);
+    benchBack.position.set(0, 0.78, -1.05);
+    benchBack.rotation.x = -0.22;
+    rearSeatGroup.add(benchBack);
+
+    [-0.38, 0, 0.38].forEach(hx => {
+      const hr = new THREE.Mesh(roundedBoxGeo(0.24, 0.14, 0.09, 0.03), leatherMat);
+      hr.position.set(hx, 1.12, -1.14);
+      rearSeatGroup.add(hr);
+    });
+  }
+  registerPart(rearSeatGroup, {
+    name: 'Rear Seat 3-Seater Bench', category: 'INTERIOR',
+    desc: 'Kursi belakang M Sport 3-penumpang dengan material alcantara & kulit Merino.',
+    explode: [0, 0.44, -0.46]
+  });
+
+  // Aluminum M Pedals & Floor Mats
+  const pedalsGroup = new THREE.Group();
+  {
+    const mat = new THREE.Mesh(roundedBoxGeo(1.32, 0.02, 1.95, 0.01), mattePlasticMat);
+    mat.position.set(0, 0.285, 0.15);
+    pedalsGroup.add(mat);
+
+    // Footrest + Brake + Throttle
+    const footrest = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.02, 0.26), engineMetalMat);
+    footrest.position.set(-0.56, 0.42, 0.54);
+    pedalsGroup.add(footrest);
+
+    const brake = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.02, 0.09), engineMetalMat);
+    brake.position.set(-0.32, 0.40, 0.55);
+    pedalsGroup.add(brake);
+
+    const throttle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.18), engineMetalMat);
+    throttle.position.set(-0.18, 0.38, 0.55);
+    pedalsGroup.add(throttle);
+  }
+  registerPart(pedalsGroup, {
+    name: 'M Aluminum Pedals & Floor Mats', category: 'INTERIOR',
+    desc: 'Pedal gas, rem, dan footrest aluminium M dengan karpet lantai kabin.',
+    explode: [-0.15, 0.15, -0.20]
+  });
+
+  // Door Panels L/R + Ambient Strip + Speakers
+  [-1, 1].forEach(side => {
+    const label = side < 0 ? 'L' : 'R';
+    const dp = new THREE.Group();
+    const panel = new THREE.Mesh(roundedBoxGeo(0.055, 0.54, 1.45, 0.025), leatherMat);
+    panel.position.set(side * 0.77, 0.62, -0.15);
+    dp.add(panel);
+
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 1.25), carbonMat);
+    trim.position.set(side * 0.74, 0.76, -0.15);
+    dp.add(trim);
+
+    // Ambient light strip on door
+    const amb = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.01, 1.18), blueAccentMat);
+    amb.position.set(side * 0.735, 0.79, -0.15);
+    dp.add(amb);
+
+    const arm = new THREE.Mesh(roundedBoxGeo(0.08, 0.06, 0.55, 0.02), leatherMat);
+    arm.position.set(side * 0.73, 0.64, -0.05);
+    dp.add(arm);
+
+    const speaker = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.015, 16), glossBlackMat);
+    speaker.rotation.z = Math.PI / 2;
+    speaker.position.set(side * 0.74, 0.42, 0.32);
+    dp.add(speaker);
+
+    registerPart(dp, {
+      name: `Door Panel Interior (${label})`, category: 'INTERIOR',
+      desc: 'Panel pintu dalam dengan trim carbon fiber, armrest kulit Merino, ambient light strip, dan speaker.',
+      explode: [side * 0.56, 0.36, -0.1]
+    });
+  });
+
+  // Rear View Interior Mirror + Sun Visors
+  const interiorMirrorGroup = new THREE.Group();
+  {
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.08, 8), glossBlackMat);
+    stem.position.set(0, 1.24, 0.52);
+    interiorMirrorGroup.add(stem);
+    const mirrorBody = new THREE.Mesh(roundedBoxGeo(0.24, 0.065, 0.03, 0.01), glossBlackMat);
+    mirrorBody.position.set(0, 1.20, 0.49);
+    interiorMirrorGroup.add(mirrorBody);
+
+    [-0.28, 0.28].forEach(x => {
+      const visor = new THREE.Mesh(roundedBoxGeo(0.34, 0.015, 0.16, 0.01), alcantaraMat);
+      visor.position.set(x, 1.30, 0.45);
+      interiorMirrorGroup.add(visor);
+    });
+  }
+  registerPart(interiorMirrorGroup, {
+    name: 'Rear View Mirror & Sun Visors', category: 'INTERIOR',
+    desc: 'Kaca spion tengah interior dan dua sun visor kabin.',
+    explode: [0, 0.85, 0.15]
+  });
+
+  // =========================================================================
+  // 8. UI, RAYCASTER, SEARCH, EXPLODE, SEQUENTIAL ANIMATION, EXPORTERS
+  // =========================================================================
+  const partsListEl = document.getElementById('parts-list');
+  const partsCountEl = document.getElementById('parts-count');
+  const explodeSlider = document.getElementById('explode-slider');
+  const explodeValEl = document.getElementById('explode-val');
+  const explodeAxisSelect = document.getElementById('explode-axis');
+  const btnExplodeToggle = document.getElementById('btn-explode-toggle');
+  const btnSeqAnim = document.getElementById('btn-seq-anim');
+  const btnWireframe = document.getElementById('btn-wireframe');
+  const btnXray = document.getElementById('btn-xray');
+  const btnAutoRotate = document.getElementById('btn-autorotate');
+  const btnDims = document.getElementById('btn-dims');
+  const btnNight = document.getElementById('btn-night');
+  const btnCutaway = document.getElementById('btn-cutaway');
+  const btnExportObj = document.getElementById('btn-export-obj');
+  const btnExportBom = document.getElementById('btn-export-bom');
+  const btnScreenshot = document.getElementById('btn-screenshot');
+  const searchInput = document.getElementById('search-parts');
+  const toastEl = document.getElementById('toast');
+
+  let globalExplodeTarget = 0;
+  let globalExplodeCurrent = 0;
+  let selectedPart = null;
+  let activeCategory = 'ALL';
+  let searchQuery = '';
+  let wireframeOn = false, xrayOn = false, nightOn = false, cutawayOn = false;
+  let seqAnimRunning = false;
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+
+  function getExplodeVector(part, factor) {
+    const mode = explodeAxisSelect.value;
+    const off = part.userData.explodeOffset.clone();
+    if (mode === 'radial') return off.multiplyScalar(factor);
+    if (mode === 'y') return new THREE.Vector3(0, (off.y >= 0 ? 1 : -1) * Math.abs(off.y * 1.4), 0).multiplyScalar(factor);
+    if (mode === 'z') return new THREE.Vector3(0, 0, (off.z >= 0 ? 1 : -1) * (Math.abs(off.z) + 0.45)).multiplyScalar(factor);
+    if (mode === 'x') return new THREE.Vector3((off.x >= 0 ? 1 : -1) * (Math.abs(off.x) + 0.45), 0, 0).multiplyScalar(factor);
+    return off.multiplyScalar(factor);
+  }
+
+  function renderPartsList() {
+    partsListEl.innerHTML = '';
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = partsRegistry.filter(p => {
+      const catOk = activeCategory === 'ALL' || p.userData.category === activeCategory;
+      const qOk = !q || p.userData.name.toLowerCase().includes(q) || p.userData.desc.toLowerCase().includes(q);
+      return catOk && qOk;
+    });
+    partsCountEl.textContent = `${filtered.length} / ${partsRegistry.length}`;
+
+    filtered.forEach(part => {
+      const item = document.createElement('div');
+      item.className = 'part-item';
+      if (part === selectedPart) item.classList.add('selected');
+      if (part.userData.detached) item.classList.add('detached');
+
+      const span = document.createElement('span');
+      span.className = 'part-name';
+      span.textContent = part.userData.name;
+
+      const badge = document.createElement('span');
+      badge.className = 'part-badge';
+      badge.textContent = part.userData.detached ? 'LEPAS' : part.userData.category;
+
+      item.appendChild(span);
+      item.appendChild(badge);
+      item.addEventListener('click', () => selectPart(part, false));
+      partsListEl.appendChild(item);
+    });
+  }
+
+  function updateInspector() {
+    const title = document.getElementById('insp-title');
+    const cat = document.getElementById('insp-cat');
+    const desc = document.getElementById('insp-desc');
+    const specsEl = document.getElementById('insp-specs');
+    const btnDetach = document.getElementById('btn-toggle-detach');
+
+    if (!selectedPart) {
+      title.textContent = 'Pilih Komponen';
+      cat.textContent = 'BMW M3 G80';
+      desc.textContent = 'Klik komponen mana pun pada model 3D atau daftar di kiri untuk melepas/memasang part.';
+      specsEl.innerHTML = '<span>Panjang</span><b>4.797 mm</b><span>Lebar</span><b>1.903 mm</b><span>Tinggi</span><b>1.447 mm</b><span>Wheelbase</span><b>2.857 mm</b>';
+      btnDetach.textContent = 'Lepas Part';
+      return;
+    }
+    const ud = selectedPart.userData;
+    title.textContent = ud.name;
+    cat.textContent = ud.category;
+    desc.textContent = ud.desc;
+    btnDetach.textContent = ud.detached ? 'Pasang Kembali' : 'Lepas Part';
+
+    if (ud.specs) {
+      specsEl.innerHTML = Object.entries(ud.specs)
+        .map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('');
+    } else {
+      specsEl.innerHTML = `<span>Kategori</span><b>${ud.category}</b><span>Status</span><b>${ud.detached ? 'Detached' : 'Installed'}</b>`;
+    }
+  }
+
+  function selectPart(part, focus = true) {
+    selectedPart = part;
+    updateInspector();
+    renderPartsList();
+    if (focus) {
+      const wp = new THREE.Vector3();
+      part.getWorldPosition(wp);
+      const offset = new THREE.Vector3(1.8, 1.1, 2.0);
+      controls.setPositionAndTarget(wp.clone().add(offset), wp);
+    }
+  }
+
+  // Raycaster click
+  const raycaster = new THREE.Raycaster();
+  const mouse = new THREE.Vector2();
+  renderer.domElement.addEventListener('pointerup', e => {
+    if (controls.moved) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(mouse, camera);
+    const intersects = raycaster.intersectObjects(carRoot.children, true);
+    if (intersects.length > 0) {
+      let obj = intersects[0].object;
+      while (obj && !obj.userData.isPartRoot && obj.parent) obj = obj.parent;
+      if (obj && obj.userData.isPartRoot) {
+        selectPart(obj, false);
+        showToast(`Terpilih: ${obj.userData.name}`);
+      }
+    }
+  });
+
+  // Category & Search
+  document.querySelectorAll('.cat-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.cat-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      activeCategory = tab.dataset.cat;
+      renderPartsList();
+    });
+  });
+  searchInput.addEventListener('input', e => {
+    searchQuery = e.target.value;
+    renderPartsList();
+  });
+
+  // Detach & Focus
+  document.getElementById('btn-toggle-detach').addEventListener('click', () => {
+    if (!selectedPart) return;
+    selectedPart.userData.detached = !selectedPart.userData.detached;
+    updateInspector();
+    renderPartsList();
+    showToast(`${selectedPart.userData.name} ${selectedPart.userData.detached ? 'dilepas!' : 'dipasang kembali.'}`);
+  });
+  document.getElementById('btn-focus').addEventListener('click', () => {
+    if (selectedPart) selectPart(selectedPart, true);
+  });
+
+  // Explode slider
+  explodeSlider.addEventListener('input', e => {
+    globalExplodeTarget = parseFloat(e.target.value) / 100;
+    explodeValEl.textContent = `${e.target.value}%`;
+    btnExplodeToggle.textContent = globalExplodeTarget > 0.05 ? 'Rakit' : 'Bongkar';
+  });
+  explodeAxisSelect.addEventListener('change', () => {
+    showToast(`Mode explode: ${explodeAxisSelect.options[explodeAxisSelect.selectedIndex].text}`);
+  });
+  btnExplodeToggle.addEventListener('click', () => {
+    if (globalExplodeTarget > 0.1) {
+      globalExplodeTarget = 0;
+      explodeSlider.value = 0;
+      explodeValEl.textContent = '0%';
+      btnExplodeToggle.textContent = 'Bongkar';
+      partsRegistry.forEach(p => p.userData.detached = false);
+      renderPartsList(); updateInspector();
+    } else {
+      globalExplodeTarget = 1;
+      explodeSlider.value = 100;
+      explodeValEl.textContent = '100%';
+      btnExplodeToggle.textContent = 'Rakit';
+      showToast('Membongkar seluruh komponen ke mode Exploded CAD');
+    }
+  });
+
+  // Sequential Auto Disassembly / Assembly Animation
+  btnSeqAnim.addEventListener('click', () => {
+    if (seqAnimRunning) return;
+    seqAnimRunning = true;
+    btnSeqAnim.classList.add('active');
+
+    // Order: Wheels/Brakes -> Exterior Body -> Interior -> Cooling -> Engine/Chassis
+    const categoryOrder = ['WHEELS', 'BODY', 'INTERIOR', 'COOLING', 'ELECTRICAL', 'ENGINE', 'CHASSIS'];
+    const ordered = [...partsRegistry].sort((a, b) =>
+      categoryOrder.indexOf(a.userData.category) - categoryOrder.indexOf(b.userData.category)
+    );
+
+    const willDetachAll = ordered.some(p => !p.userData.detached);
+    ordered.forEach((part, idx) => {
+      setTimeout(() => {
+        part.userData.detached = willDetachAll;
+        updateInspector();
+        renderPartsList();
+        if (idx === ordered.length - 1) {
+          seqAnimRunning = false;
+          btnSeqAnim.classList.remove('active');
+          showToast(willDetachAll ? 'Urutan pembongkaran selesai!' : 'Urutan perakitan selesai!');
+        }
+      }, idx * 22);
+    });
+  });
+
+  // Paint Swatches
+  document.querySelectorAll('.swatch').forEach(sw => {
+    sw.addEventListener('click', () => {
+      document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
+      sw.classList.add('active');
+      paintMat.color.set(sw.dataset.color);
+      showToast(`Warna cat: ${sw.title}`);
+    });
+  });
+
+  // Top toggles
+  btnDims.addEventListener('click', () => {
+    dimensionGroup.visible = !dimensionGroup.visible;
+    btnDims.classList.toggle('active', dimensionGroup.visible);
+    showToast(dimensionGroup.visible ? 'Garis ukur CAD 3D ditampilkan' : 'Garis ukur disembunyikan');
+  });
+
+  btnNight.addEventListener('click', () => {
+    nightOn = !nightOn;
+    btnNight.classList.toggle('active', nightOn);
+    scene.background.setHex(nightOn ? 0x04060a : 0x0d0f14);
+    hemiLight.intensity = nightOn ? 0.25 : 0.85;
+    keyLight.intensity = nightOn ? 0.45 : 1.35;
+    ledWhiteMat.color.setHex(nightOn ? 0xffffff : 0xdbe9f8);
+    ledBlueMat.color.setHex(nightOn ? 0x3fa0ff : 0x1c69d4);
+    taillightRedMat.emissiveIntensity = nightOn ? 2.2 : 1.2;
+    frontFill.intensity = nightOn ? 0.8 : 0.45;
+    showToast(nightOn ? 'Mode Malam / Lights On' : 'Mode Studio Terang');
+  });
+
+  btnCutaway.addEventListener('click', () => {
+    cutawayOn = !cutawayOn;
+    btnCutaway.classList.toggle('active', cutawayOn);
+    partsRegistry.forEach(p => {
+      if (p.userData.name.includes('Roof') || p.userData.name.includes('Front Door (R)') || p.userData.name.includes('Rear Door (R)')) {
+        p.visible = !cutawayOn;
+      }
+    });
+    showToast(cutawayOn ? 'Half-Cutaway aktif (atap & pintu kanan disembunyikan)' : 'Tampilan bodi penuh');
+  });
+
+  btnWireframe.addEventListener('click', () => {
+    wireframeOn = !wireframeOn;
+    btnWireframe.classList.toggle('active', wireframeOn);
+    scene.traverse(obj => {
+      if (obj.isMesh && obj.material && !Array.isArray(obj.material)) {
+        obj.material.wireframe = wireframeOn;
+      }
+    });
+  });
+
+  btnXray.addEventListener('click', () => {
+    xrayOn = !xrayOn;
+    btnXray.classList.toggle('active', xrayOn);
+    paintMat.transparent = xrayOn;
+    paintMat.opacity = xrayOn ? 0.22 : 1.0;
+    paintMat.depthWrite = !xrayOn;
+    paintMat.needsUpdate = true;
+    showToast(xrayOn ? 'X-Ray aktif' : 'Solid paint aktif');
+  });
+
+  btnAutoRotate.addEventListener('click', () => {
+    controls.autoRotate = !controls.autoRotate;
+    btnAutoRotate.classList.toggle('active', controls.autoRotate);
+  });
+
+  // Camera presets
+  document.querySelectorAll('.view-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const v = btn.dataset.view;
+      if (v === 'iso') controls.setPositionAndTarget(new THREE.Vector3(4.6, 2.3, 4.8), new THREE.Vector3(0, 0.62, 0));
+      if (v === 'front') controls.setPositionAndTarget(new THREE.Vector3(0, 0.9, 5.8), new THREE.Vector3(0, 0.62, 0));
+      if (v === 'side') controls.setPositionAndTarget(new THREE.Vector3(6.2, 0.95, 0), new THREE.Vector3(0, 0.68, 0));
+      if (v === 'rear') controls.setPositionAndTarget(new THREE.Vector3(0, 1.05, -5.8), new THREE.Vector3(0, 0.62, 0));
+      if (v === 'top') controls.setPositionAndTarget(new THREE.Vector3(0, 6.9, 0.01), new THREE.Vector3(0, 0.3, 0));
+      if (v === 'engine') controls.setPositionAndTarget(new THREE.Vector3(1.4, 1.35, 2.6), new THREE.Vector3(0, 0.55, 1.3));
+      if (v === 'interior') controls.setPositionAndTarget(new THREE.Vector3(-0.32, 1.12, -0.55), new THREE.Vector3(-0.15, 0.88, 0.45));
+    });
+  });
+
+  // Screenshot
+  btnScreenshot.addEventListener('click', () => {
+    renderer.render(scene, camera);
+    const a = document.createElement('a');
+    a.href = renderer.domElement.toDataURL('image/png');
+    a.download = 'BMW_M3_G80_CAD.png';
+    a.click();
+    showToast('Screenshot PNG diunduh');
+  });
+
+  // Export BOM CSV
+  btnExportBom.addEventListener('click', () => {
+    let csv = 'No,Part Name,Category,Detached,Description\n';
+    partsRegistry.forEach((p, i) => {
+      const d = `"${p.userData.desc.replace(/"/g, '""')}"`;
+      csv += `${i + 1},"${p.userData.name}",${p.userData.category},${p.userData.detached},${d}\n`;
+    });
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'BMW_M3_G80_BOM.csv'; a.click();
+    URL.revokeObjectURL(url);
+    showToast(`Bill of Materials CSV (${partsRegistry.length} part) diunduh`);
+  });
+
+  // Export OBJ
+  btnExportObj.addEventListener('click', () => {
+    scene.updateMatrixWorld(true);
+    let objText = '# BMW M3 (G80) Ultra-Detailed Procedural Model Export\n';
+    let vOffset = 1;
+    const tempV = new THREE.Vector3(), tempN = new THREE.Vector3();
+
+    carRoot.traverse(mesh => {
+      if (!mesh.isMesh || !mesh.geometry) return;
+      const geo = mesh.geometry;
+      const pos = geo.attributes.position;
+      const norm = geo.attributes.normal;
+      if (!pos) return;
+
+      objText += `o ${mesh.userData.partRoot ? mesh.userData.partRoot.userData.name.replace(/\s+/g, '_') : 'Part'}\n`;
+      for (let i = 0; i < pos.count; i++) {
+        tempV.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+        objText += `v ${tempV.x.toFixed(4)} ${tempV.y.toFixed(4)} ${tempV.z.toFixed(4)}\n`;
+      }
+      if (norm) {
+        const nMat = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
+        for (let i = 0; i < norm.count; i++) {
+          tempN.fromBufferAttribute(norm, i).applyMatrix3(nMat).normalize();
+          objText += `vn ${tempN.x.toFixed(4)} ${tempN.y.toFixed(4)} ${tempN.z.toFixed(4)}\n`;
+        }
+      }
+      const idx = geo.index;
+      if (idx) {
+        for (let i = 0; i < idx.count; i += 3) {
+          const a = idx.getX(i) + vOffset, b = idx.getX(i + 1) + vOffset, c = idx.getX(i + 2) + vOffset;
+          objText += `f ${a}//${a} ${b}//${b} ${c}//${c}\n`;
+        }
+      } else {
+        for (let i = 0; i < pos.count; i += 3) {
+          const a = i + vOffset, b = i + 1 + vOffset, c = i + 2 + vOffset;
+          objText += `f ${a}//${a} ${b}//${b} ${c}//${c}\n`;
+        }
+      }
+      vOffset += pos.count;
+    });
+
+    const blob = new Blob([objText], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'BMW_M3_G80_UltraDetailed.obj'; a.click();
+    URL.revokeObjectURL(url);
+    showToast(`OBJ berhasil diunduh (${partsRegistry.length} komponen)`);
+  });
+
+  renderPartsList();
+  updateInspector();
+  document.getElementById('loading').style.display = 'none';
+
+  // =========================================================================
+  // 9. ANIMATION LOOP
+  // =========================================================================
+  const clock = new THREE.Clock();
+
+  function animate() {
+    requestAnimationFrame(animate);
+    globalExplodeCurrent += (globalExplodeTarget - globalExplodeCurrent) * 0.1;
+
+    partsRegistry.forEach(part => {
+      const ud = part.userData;
+      let factor = globalExplodeCurrent;
+      if (ud.detached) factor = 1.0;
+
+      const offset = getExplodeVector(part, factor);
+      const targetPos = ud.basePos.clone().add(offset);
+      if (ud.detached && globalExplodeCurrent < 0.15) {
+        targetPos.y += 0.14;
+      }
+      part.position.lerp(targetPos, 0.14);
+    });
+
+    if (selectedPart) {
+      const pulse = 1 + Math.sin(clock.elapsedTime * 5) * 0.014;
+      selectedPart.scale.setScalar(pulse);
+    }
+    partsRegistry.forEach(p => {
+      if (p !== selectedPart && p.scale.x !== 1) p.scale.setScalar(1);
+    });
+
+    controls.update();
+    renderer.render(scene, camera);
+  }
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  animate();
+})();
+</script>
+</body>
+</html>
