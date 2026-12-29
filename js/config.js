@@ -45,3 +45,13 @@ Object.assign(Kota.config, {
   peluang: { teras: 0.7, pagar: 0.45, tandon: 0.3, ac: 0.35 },
   warnaTandon: [0xf08c2e, 0x2f7fc1, 0x555b60],
 });
+
+// ---- siang & malam ----
+Object.assign(Kota.config, {
+  jamAwal: 10,
+  lampuNyala: 16.5,  // mulai nyala (16.30)
+  lampuMati: 6,      // padam (06.00)
+  detikPerJam: 3,    // kecepatan saat waktu diputar
+  peluangJendelaNyala: 0.55,
+});
+Kota.nyala = []; // fungsi(0 atau 1) yang dipanggil saat lampu berubah

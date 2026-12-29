@@ -9,7 +9,8 @@
   addEventListener('resize', ukur); ukur();
 
   scene.fog = new THREE.Fog(K.config.latar, 900, 3200);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x77705f, 0.75));
+  const sekitar = new THREE.HemisphereLight(0xffffff, 0x77705f, 0.75);
+  scene.add(sekitar);
   const matahari = new THREE.DirectionalLight(0xfff2d8, 0.55);
   matahari.position.set(0.6, 1, 0.35);
   scene.add(matahari);
@@ -30,6 +31,10 @@
   });
 
   const update = K.kontrol(camera, renderer.domElement);
+  const waktu = K.waktu(scene, sekitar, matahari);
   const jam = new THREE.Clock();
-  renderer.setAnimationLoop(() => { update(Math.min(jam.getDelta(), 0.1)); renderer.render(scene, camera); });
+  renderer.setAnimationLoop(() => {
+    const dt = Math.min(jam.getDelta(), 0.1);
+    update(dt); waktu(dt); renderer.render(scene, camera);
+  });
 })(window.Kota);

@@ -1,6 +1,7 @@
 // potongan bangunan yang dipakai bersama oleh semua generator
 (function (K) {
   const B = K.bagian = {};
+  let urut = 0;
   B.quad = (m, a, b, c, d, w) => { m.segitiga(a, b, c, w); m.segitiga(a, c, d, w); };
   // titik pada sisi: s = jarak dari ujung, y = tinggi, o = menonjol keluar
   B.p = (e, s, y, o = 0) => [e.a.x + e.ux * s + e.nx * o, y, e.a.z + e.uz * s + e.nz * o];
@@ -8,7 +9,8 @@
     B.quad(m, B.p(e, s0, y0, o), B.p(e, s1, y0, o), B.p(e, s1, y1, o), B.p(e, s0, y1, o), w);
   B.jendela = (m, e, s, y, l, t) => {
     B.panel(m, e, s - l / 2 - 0.08, s + l / 2 + 0.08, y - 0.08, y + t + 0.08, 0.04, K.config.kusen);
-    B.panel(m, e, s - l / 2, s + l / 2, y, y + t, 0.07, K.config.kaca);
+    const lampu = K.acak(++urut) < K.config.peluangJendelaNyala ? K.kacaMenyala : m;
+    B.panel(lampu, e, s - l / 2, s + l / 2, y, y + t, 0.07, K.config.kaca);
     B.panel(m, e, s - 0.04, s + 0.04, y, y + t, 0.09, K.config.kusen);
   };
   B.pintu = (m, e, s) => {

@@ -44,9 +44,14 @@
       lengan.push({ x: p.x + dx * 0.5, y: 5.5, z: p.z + dz * 0.5, ry: Math.atan2(-dz, dx) });
       lampu.push({ x: p.x + dx, y: 5.4, z: p.z + dz });
     });
-    return new THREE.Group().add(
+    const bohlam = new THREE.MeshBasicMaterial();
+    const sorot = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false });
+    const kolam = K.instans(new THREE.CircleGeometry(5, 20).rotateX(-Math.PI / 2), 0xffc861,
+      lampu.map(p => ({ x: p.x, y: 0.2, z: p.z })), sorot);
+    K.nyala.push(n => { bohlam.color.set(n ? 0xffffff : 0x777777); kolam.visible = !!n; });
+    return new THREE.Group().add(kolam,
       K.instans(new THREE.CylinderGeometry(0.07, 0.11, 5.5, 6), 0x2f3b40, tiang),
       K.instans(new THREE.BoxGeometry(1, 0.08, 0.08), 0x2f3b40, lengan),
-      K.instans(new THREE.SphereGeometry(0.22, 8, 6), 0xffe9a8, lampu, new THREE.MeshBasicMaterial()));
+      K.instans(new THREE.SphereGeometry(0.22, 8, 6), 0xffe9a8, lampu, bohlam));
   } });
 })(window.Kota);

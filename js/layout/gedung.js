@@ -71,6 +71,7 @@
     calon.slice(0, Math.max(0, C.jumlahMasjid - semua.filter(g => g.tipe === 'masjid').length))
       .forEach(g => g.tipe = 'masjid');
 
+    K.kacaMenyala = K.mesh();
     semua.forEach(g => {
       g.lantai = parseInt(g.f.p['building:levels'])
         || (g.tipe === 'ruko' || g.tipe === 'masjid' || g.acak(1) > 0.85 ? 2 : 1);
@@ -87,6 +88,8 @@
     });
     K.semua = semua;
     K.statistik = semua.reduce((s, g) => (s[g.tipe] = (s[g.tipe] || 0) + 1, s), {});
-    return m.buat();
+    const jendela = K.kacaMenyala.buat();
+    K.nyala.push(n => jendela.material.emissive.set(0xffc861).multiplyScalar(n));
+    return new THREE.Group().add(m.buat(), jendela);
   } });
 })(window.Kota);
