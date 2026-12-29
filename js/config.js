@@ -24,3 +24,11 @@ Object.assign(Kota.config, {
   atapGenteng: [0xb4532f, 0x9c4228, 0xc4683d, 0x7d4a38, 0x55606b],
   atapDatar: 0x9a9da0,
 });
+
+// ---- properti & vegetasi ----
+Object.assign(Kota.config, {
+  jumlahPohon: 1800,
+  daun: [0x4f7f3a, 0x6b9a43, 0x3f6e3c, 0x83a850],
+  jarakTiang: 30,   // meter
+  jarakLampu: 35,
+});
