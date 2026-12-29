@@ -1,6 +1,6 @@
 // bentuk kendaraan dari kotak & silinder; depan = sumbu +x
 (function (K) {
-  function gabung(bagian) {
+  const gabung = K.gabung = bagian => {
     const pos = [], nor = [], col = [], c = new THREE.Color();
     bagian.forEach(([geo, warna]) => {
       const g = geo.toNonIndexed();

@@ -77,3 +77,10 @@ Kota.config.kendaraan = {
   becak:  { jumlah: 14, kecepatan: 2.2, jalan: ['residential', 'living_street'], warna: [0xf0a020, 0x2e8b57, 0xc0392b] },
 };
 Kota.perbarui = []; // fungsi(dt) yang dipanggil tiap frame
+
+// ---- antre & pejalan kaki ----
+// panjang kendaraan dipakai untuk menghitung jarak aman
+Object.assign(Kota.config, {
+  panjang: { motor: 1.9, mobil: 3.7, angkot: 3.9, becak: 2.2 },
+  pejalan: { jumlah: 220, kecepatan: 1.2, baju: [0xd9534f, 0x3b7dd8, 0xf2c14e, 0x4caf7d, 0xf5f5f5, 0x8e6bbf] },
+});

@@ -1,6 +1,6 @@
 (function (K) {
   // jaringan jalan: titik yang sama = persimpangan
-  function jaringan() {
+  const jaringan = K.jaringan = () => {
     const simpul = new Map(), ruas = [];
     const ambil = c => {
       const k = c.join();
@@ -19,13 +19,13 @@
       }
     });
     return ruas;
-  }
+  };
   // keramaian menurut jam (0..1)
   const ramai = j => j < 4.5 ? 0.12 : j < 9 ? 1 : j < 15.5 ? 0.6 : j < 19 ? 1 : j < 22 ? 0.55 : 0.25;
 
   K.layers.push({ nama: 'Kendaraan', buat() {
     const grup = new THREE.Group(), ruas = jaringan(), d = new THREE.Object3D(), c = new THREE.Color();
-    let malam = 0;
+    let malam = 0, urut = 0;
     const armada = Object.entries(K.config.kendaraan).map(([nama, cfg]) => {
       const model = K.model[nama], boleh = ruas.filter(e => cfg.jalan.includes(e.jenis));
       const jumlah = boleh.length ? cfg.jumlah : 0;
@@ -35,7 +35,7 @@
       const unit = Array.from({ length: jumlah }, (_, i) => {
         badan.setColorAt(i, c.set(cfg.warna[i % cfg.warna.length]));
         const e = boleh[Math.floor(Math.random() * boleh.length)];
-        return { e, s: Math.random() * e.pj, v: cfg.kecepatan * (0.8 + Math.random() * 0.4) };
+        return { e, s: Math.random() * e.pj, v: cfg.kecepatan * (0.8 + Math.random() * 0.4), id: urut++, panjang: K.config.panjang[nama] };
       });
       [badan, depan, belakang].forEach(m => { m.frustumCulled = false; grup.add(m); });
       return { cfg, model, unit, badan, depan, belakang };
@@ -44,12 +44,13 @@
 
     K.perbarui.push(dt => {
       if (!grup.visible) return;
+      K.antre.susun(armada.flatMap(a => a.unit.slice(0, Math.round(a.unit.length * ramai(K.jam)))));
       armada.forEach(a => {
         const aktif = Math.round(a.unit.length * ramai(K.jam));
         const [xd, xb, y, z] = a.model.lampu;
         for (let i = 0; i < aktif; i++) {
           const u = a.unit[i];
-          u.s += u.v * dt;
+          u.s += u.v * dt * K.antre.laju(u, dt);
           while (u.s > u.e.pj) { // sampai simpul: pilih jalan berikutnya
             u.s -= u.e.pj;
             const semua = u.e.ke.keluar.filter(e => a.cfg.jalan.includes(e.jenis));
