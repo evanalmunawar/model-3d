@@ -39,3 +39,9 @@ Object.assign(Kota.config, {
   papan: [0xc0392b, 0x1f6fb2, 0x2e8b57, 0xe0a100, 0x6a3d9a],
   jumlahMasjid: 3, peluangRuko: 0.7,
 });
+
+// ---- detail bangunan ----
+Object.assign(Kota.config, {
+  peluang: { teras: 0.7, pagar: 0.45, tandon: 0.3, ac: 0.35 },
+  warnaTandon: [0xf08c2e, 0x2f7fc1, 0x555b60],
+});

@@ -85,6 +85,7 @@
           petak.get(k).push(g.t);
         }
     });
+    K.semua = semua;
     K.statistik = semua.reduce((s, g) => (s[g.tipe] = (s[g.tipe] || 0) + 1, s), {});
     return m.buat();
   } });
