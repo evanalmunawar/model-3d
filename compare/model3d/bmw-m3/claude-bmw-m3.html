@@ -1,0 +1,151 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sedan sport 3D bongkar-pasang</title>
+<meta name="claude:search" content="Model 3D sedan sport abu-abu yang bisa diputar, dibongkar, dan dirakit per komponen di browser. Ada daftar part, tampilan depan, samping, belakang, atas, dan pilihan warna cat.">
+<style>
+:root{color-scheme:light;--bg:#dfe2e7;--fg:#171a20;--p:#f6f7f9;--l:#bcc1ca;--a:#c4161c;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1b1d22;--fg:#e9ebf0;--p:#25282f;--l:#3b3f49;--a:#ff4a4f}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1b1d22;--fg:#e9ebf0;--p:#25282f;--l:#3b3f49;--a:#ff4a4f}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font:13px system-ui,sans-serif}
+body{display:flex;flex-direction:column}#v{flex:1;min-height:0;position:relative;touch-action:none}canvas{display:block}
+#bar{background:var(--p);border-top:1px solid var(--l);padding:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button,select,input{font:inherit;color:inherit}button,select{background:var(--bg);border:1px solid var(--l);border-radius:4px;padding:7px 10px}
+button:focus-visible,select:focus-visible{outline:2px solid var(--a)}input[type=range]{accent-color:var(--a);width:130px}
+#info{position:absolute;left:12px;top:10px;right:12px;pointer-events:none;font-size:15px;font-weight:600}
+.c{width:30px;height:30px;padding:0}
+</style></head><body>
+<div id="v"><div id="info">Ketuk komponen untuk memilih, ketuk dua kali untuk lepas atau pasang</div></div>
+<div id="bar">
+<select id="list" aria-label="Daftar komponen"></select>
+<button id="tog">Lepas / pasang</button><button id="iso">Lihat sendiri</button>
+<button id="all">Bongkar semua</button><button id="res">Rakit semua</button>
+<label>Jarak bongkar <input id="ex" type="range" min="0" max="100" value="0"></label>
+<button data-v="0.9,1.3">3D</button><button data-v="1.5708,1.52">Depan</button><button data-v="0,1.52">Samping</button><button data-v="-1.5708,1.52">Belakang</button><button data-v="0,0.02">Atas</button>
+<button class="c" style="background:#646a73" aria-label="Abu-abu" data-c="646a73"></button><button class="c" style="background:#1d2f8a" aria-label="Biru" data-c="1d2f8a"></button><button class="c" style="background:#b9bdc4" aria-label="Perak" data-c="b9bdc4"></button><button class="c" style="background:#17181b" aria-label="Hitam" data-c="17181b"></button>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z),box=document.getElementById('v'),$=i=>document.getElementById(i);
+const R=new T.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputEncoding=T.sRGBEncoding;box.appendChild(R.domElement);
+const S=new T.Scene(),C=new T.PerspectiveCamera(32,1,.1,100);
+S.add(new T.HemisphereLight(0xffffff,0x30333a,.9));
+for(const[x,y,z,i]of[[4,6,5,.8],[-5,3,-4,.55],[0,5,-6,.3]]){const l=new T.DirectionalLight(0xffffff,i);l.position.set(x,y,z);S.add(l)}
+const g=new T.GridHelper(12,24,0x777777,0x777777);g.material.opacity=.18;g.material.transparent=true;S.add(g);
+const M=(c,m=.3,r=.5,o)=>new T.MeshStandardMaterial(Object.assign({color:new T.Color(c).convertSRGBToLinear(),metalness:m,roughness:r,side:2},o));
+const paint=M('#646a73',.55,.32),black=M('#121316',.3,.45),rubber=M('#0d0d0e',0,.9),glass=M('#1a2733',.7,.08,{transparent:true,opacity:.55}),
+alu=M('#a9aeb6',.8,.35),red=M('#d0121a',.3,.4),leather=M('#24262b',0,.7),blue=M('#4f8dff',.2,.2,{emissive:0x2255cc}),
+white=M('#fff',0,.3,{emissive:0x99aabb}),tail=M('#c0101a',.2,.3,{emissive:0x770008}),screen=M('#0a1630',.1,.2,{emissive:0x0a1d4a});
+const parts=[];
+function part(n,off){const p=new T.Group();p.userData={n,off:V(...off),t:0,drag:V(0,0,0)};S.add(p);parts.push(p);return p}
+function add(p,geo,m,x=0,y=0,z=0,rx=0,ry=0,rz=0){const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);p.add(o);return o}
+const B=(p,m,w,h,d,x,y,z,rx,ry,rz)=>add(p,new T.BoxGeometry(w,h,d),m,x,y,z,rx,ry,rz),
+Y=(p,m,r,h,x,y,z,rx=0,ry=0,rz=0,n=28,r2=r)=>add(p,new T.CylinderGeometry(r,r2,h,n),m,x,y,z,rx,ry,rz),
+O=(p,m,r,t,x,y,z,rx,ry,rz)=>add(p,new T.TorusGeometry(r,t,10,48),m,x,y,z,rx,ry,rz),
+tube=(p,m,pts,r=.008)=>add(p,new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(a=>V(...a)),false,'catmullrom',.1),48,r,8),m);
+function grid(p,m,f,nu=24,nv=14){const g=new T.PlaneGeometry(1,1,nu,nv),a=g.attributes.position;
+for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){a.setXYZ(j*(nu+1)+i,...f(i/nu,j/nv))}g.computeVertexNormals();return add(p,g,m)}
+function poly(p,m,pts){const g=new T.BufferGeometry(),a=[];for(let i=1;i<pts.length-1;i++)a.push(...pts[0],...pts[i],...pts[i+1]);g.setAttribute('position',new T.Float32BufferAttribute(a,3));g.computeVertexNormals();return add(p,g,m)}
+function lerp(t,x){if(x<=t[0][0])return t[0][1];for(let i=1;i<t.length;i++)if(x<=t[i][0]){const[a,b]=t[i-1],[c,d]=t[i];return b+(d-b)*(x-a)/(c-a)}return t[t.length-1][1]}
+const W=x=>lerp([[-2.4,.82],[-2.1,.91],[-1.35,.952],[-.3,.92],[1.5,.95],[2,.91],[2.4,.78]],x),
+H=x=>lerp([[-2.4,.94],[-2.2,1.05],[-1.5,1.06],[0,1],[.95,.98],[1.3,.94],[1.9,.86],[2.25,.75],[2.4,.63]],x),
+low=x=>{let y=Math.abs(x)>2.25?.27:.2;for(const c of[1.52,-1.337]){const d=x-c;if(Math.abs(d)<.44)y=Math.max(y,.35+Math.sqrt(.1936-d*d))}return y},
+E=x=>W(x)*.95-.07,
+Z=(x,u)=>W(x)*(.95+.05*Math.sin(Math.PI*Math.min(1,u*1.2)))-.07*u**4,
+P=(x,u,s,o=0)=>[x,low(x)+(H(x)-low(x))*u,s*(Z(x,u)+o)];
+const side=(p,a,b,s)=>{grid(p,paint,(i,j)=>P(a+.006+(b-a-.012)*i,j,s),36,16);
+tube(p,paint,[...Array(9)].map((_,i)=>P(a+.02+(b-a-.04)*i/8,.74,s,.004)),.007)};
+const top_=(p,a,b,crown)=>grid(p,paint,(i,j)=>{const x=a+(b-a)*i,z=(j*2-1)*E(x);return[x,H(x)+crown*(1-(j*2-1)**2),z]},30,20);
+for(const s of[1,-1]){const n=s>0?'kanan':'kiri';
+let p=part('Fender depan '+n,[.3,.25,s*.9]);side(p,.95,2,s);B(p,black,.16,.07,.015,1,.72,s*.955,0,0,-.35);B(p,alu,.13,.012,.018,1,.73,s*.96,0,0,-.35);
+for(const[nm,a,b,f]of[['Pintu depan ',-.1,.95,1],['Pintu belakang ',-1,-.1,0]]){
+p=part(nm+n,[f?.15:-.2,0,s*1.35]);side(p,a,b,s);
+const q=f?[[.93,.99],[.26,1.39],[-.11,1.405],[-.11,1.01]]:[[-.13,1.01],[-.13,1.405],[-.72,1.39],[-1.36,1.1],[-1.32,1.04]];
+const pts=q.map(([x,y])=>[x,y,s*(.83-(y-1)*.47)]);poly(p,glass,pts);tube(p,black,[...pts,pts[0]],.018);
+B(p,black,.17,.035,.03,a+.2,.84,s*(W(a+.2)-.015));B(p,leather,b-a-.14,.5,.04,(a+b)/2,.63,s*.79);B(p,black,(b-a)*.5,.05,.1,(a+b)/2,.72,s*.74);O(p,alu,.07,.008,b-.2,.48,s*.76);
+if(f){B(p,black,.06,.05,.18,.78,1.02,s*.93);const m=add(p,new T.SphereGeometry(.12,24,16),paint,.76,1.08,s*1.06);m.scale.set(.75,.55,1);B(p,black,.02,.09,.19,.68,1.08,s*1.06);B(p,white,.01,.012,.15,.845,1.075,s*1.07)}}
+p=part('Panel samping belakang '+n,[-.45,.25,s*.9]);side(p,-2.05,-1,s);
+poly(p,paint,[[-1.36,1.04,s*.81],[-.75,1.41,s*.64],[-.95,1.39,s*.64],[-1.72,1.07,s*.79]]);if(s>0)Y(p,paint,.075,.02,-1.8,.88,.93,1.5708);
+p=part('Side skirt '+n,[0,-.1,s*1.7]);B(p,black,1.96,.09,.11,.08,.19,s*.89);B(p,paint,1.9,.02,.12,.08,.24,s*.89);
+p=part('Lampu depan '+n,[1.3,.3,s*.45]);
+const hl=(y,z)=>[2.47-(z-.38)*.2,y,s*z];poly(p,black,[hl(.64,.4),hl(.72,.43),hl(.75,.76),hl(.66,.72)]);
+for(const z of[.45,.6])tube(p,white,[[2.49-(z-.38)*.2,.71,s*z],[2.49-(z-.3)*.2,.665,s*(z+.04)],[2.49-(z-.3)*.2,.68,s*(z+.11)]],.009);
+for(const z of[.52,.67])add(p,new T.SphereGeometry(.022,16,12),blue,2.47-(z-.38)*.2,.695,s*z);
+p=part('Lampu belakang '+n,[-1.3,.35,s*.35]);tube(p,black,[[-2.43,.89,s*.27],[-2.43,.9,s*.55],[-2.39,.91,s*.8]],.05);tube(p,tail,[[-2.485,.92,s*.3],[-2.48,.89,s*.4],[-2.48,.89,s*.6],[-2.43,.93,s*.82]],.016);
+for(const[cx,fr]of[[1.52,1],[-1.337,0]]){const pos=(fr?'depan ':'belakang ')+n,dx=fr?.5:-.5;
+p=part('Ban & velg '+pos,[dx,0,s*2.05]);const z=s*.84;
+const pr=[[.262,-.13],[.32,-.14],[.352,-.115],[.36,-.07],[.36,.07],[.352,.115],[.32,.14],[.262,.13]].map(a=>new T.Vector2(...a));
+add(p,new T.LatheGeometry(pr,56),rubber,cx,.36,z,1.5708);
+for(const d of[-.06,0,.06])O(p,black,.361,.006,cx,.36,z+d);
+for(let i=0;i<40;i++){const a=i*Math.PI/20;B(p,black,.012,.008,.08,cx+Math.cos(a)*.361,.36+Math.sin(a)*.361,z+s*.085,0,0,a+1.5708)}
+O(p,black,.255,.018,cx,.36,z+s*.125);O(p,alu,.268,.004,cx,.36,z+s*.135);Y(p,black,.075,.06,cx,.36,z+s*.1,1.5708);Y(p,alu,.028,.01,cx,.36,z+s*.135,1.5708);
+for(let i=0;i<5;i++){const a=i*Math.PI*.4+1.5708;for(const d of[-.13,.13]){const b=a+d*1.4;B(p,black,.2,.022,.028,cx+Math.cos(a+d)*.16,.36+Math.sin(a+d)*.16,z+s*.115,0,0,b)}
+Y(p,alu,.01,.02,cx+Math.cos(a+.62)*.048,.36+Math.sin(a+.62)*.048,z+s*.135,1.5708,0,0,6)}
+p=part('Cakram rem '+pos,[dx,0,s*1.35]);Y(p,alu,.215,.028,cx,.36,s*.73,1.5708,0,0,48);Y(p,black,.085,.07,cx,.36,s*.74,1.5708);
+for(let i=0;i<36;i++){const a=i*Math.PI/9,r=i<18?.185:.135;Y(p,black,.009,.032,cx+Math.cos(a+r*9)*r,.36+Math.sin(a+r*9)*r,s*.73,1.5708,0,0,8)}
+p=part('Kaliper rem '+pos,[dx*2,.3,s*1.45]);const k=fr?-1:1;add(p,new T.TorusGeometry(.19,.042,8,20,1.5),red,cx,.36,s*.755,0,0,(k<0?3.14:0)-.75);
+p=part('Suspensi '+pos,[dx,.95,s*.75]);Y(p,alu,.024,.42,cx,.58,s*.6,-s*.12);for(let i=0;i<8;i++)O(p,black,.065,.012,cx,.48+i*.035,s*(.612-i*.004),1.5708-s*.12,0,0);
+p=part('Lengan ayun '+pos,[dx,-.05,s*.8]);for(const d of[-.3,.18]){tube(p,alu,[[cx+d,.25,s*.3],[cx+d*.3,.24,s*.52],[cx,.27,s*.68]],.028);O(p,black,.035,.017,cx+d,.25,s*.3,0,1.5708,0)}}
+p=part('Jok depan '+n,[0,1.25,s*.55]);const z=s*.36;B(p,leather,.46,.12,.44,-.02,.46,z);B(p,leather,.13,.6,.38,-.3,.76,z,0,0,.2);B(p,leather,.09,.17,.22,-.39,1.14,z,0,0,.1);
+for(const d of[-.2,.2]){B(p,black,.19,.55,.07,-.27,.76,z+d,0,0,.2);B(p,black,.46,.09,.07,-.02,.52,z+d);tube(p,red,[[.2,.575,z+d*.8],[-.18,.56,z+d*.8],[-.32,1.02,z+d*.8]],.005)}}
+let p=part('Bumper depan',[1.5,0,0]);side(p,2,2.4,1);side(p,2,2.4,-1);
+const nose=x=>(i,j)=>{const z=(i*2-1)*W(2.4)*.95;return[x+.07*(1-(i*2-1)**2),.27+j*.36,z*(1-.09*j**4)]};grid(p,paint,nose(2.4));
+for(const s of[1,-1]){poly(p,black,[[2.475,.3,s*.4],[2.46,.3,s*.72],[2.455,.52,s*.7],[2.48,.45,s*.44]]);for(const y of[.35,.4,.45])tube(p,alu,[[2.482,y,s*.43],[2.47,y,s*.69]],.004)}
+B(p,black,.16,.035,1.45,2.42,.25,0);
+p=part('Gril depan',[2.15,.35,0]);for(const s of[1,-1]){const q=[[.71,.025],[.73,.3],[.63,.35],[.35,.31],[.32,.04]].map(([y,z])=>[2.5,y,s*z]);poly(p,black,q);tube(p,black,[...q,q[0]],.018);
+for(let i=0;i<7;i++)B(p,alu,.012,.01,.28,2.51,.37+i*.05,s*.175)}
+p=part('Kap mesin',[.7,1.25,0]);top_(p,.95,2.4,.035);for(const z of[-.3,.3])tube(p,paint,[[.98,1.01,z*1.5],[1.6,.94,z*1.1],[2.3,.755,z*.7]],.014);
+p=part('Kaca depan',[.35,1.75,0]);const ws=[[.95,1,-.81],[.95,1,.81],[.27,1.41,.63],[.27,1.41,-.63]];poly(p,glass,ws);tube(p,black,[...ws,ws[0]],.02);for(const z of[-.45,.15])tube(p,black,[[.93,1.03,z],[.7,1.17,z+.4]],.01);
+p=part('Atap',[-.15,2.3,0]);grid(p,paint,(i,j)=>{const x=.27-1.04*i,k=j*2-1;return[x,1.41+.04*Math.sin(Math.PI*i)*(1-k*k*.5),k*.63]});B(p,black,.2,.06,.045,-.62,1.47,0,0,0,-.2);
+p=part('Kaca belakang',[-.7,1.75,0]);const rw=[[-.77,1.41,-.63],[-.77,1.41,.63],[-1.72,1.07,.78],[-1.72,1.07,-.78]];poly(p,glass,rw);tube(p,black,[...rw,rw[0]],.02);
+p=part('Tutup bagasi',[-1.1,1.1,0]);top_(p,-2.4,-1.72,.02);
+p=part('Spoiler',[-1.75,1.45,0]);tube(p,black,[[-2.3,1.07,-.66],[-2.39,1.065,0],[-2.3,1.07,.66]],.024);
+p=part('Bumper belakang',[-1.55,0,0]);side(p,-2.4,-2.05,1);side(p,-2.4,-2.05,-1);grid(p,paint,(i,j)=>{const k=i*2-1;return[-2.4-.045*(1-k*k),.45+j*.49,k*E(-2.4)*(1+.06*(1-j))]});
+B(p,black,.02,.19,.52,-2.45,.75,0);B(p,alu,.022,.012,.54,-2.452,.855,0);for(const s of[1,-1])B(p,tail,.02,.025,.18,-2.44,.52,s*.64);
+p=part('Difuser',[-2.15,-.05,0]);B(p,black,.2,.19,1.5,-2.34,.36,0);for(const z of[-.4,-.2,0,.2,.4])B(p,black,.27,.14,.025,-2.41,.31,z);
+p=part('Knalpot quad',[-2.75,.1,0]);for(const z of[-.66,-.52,.52,.66]){Y(p,alu,.062,.2,-2.42,.34,z,0,0,1.5708);Y(p,rubber,.047,.205,-2.425,.34,z,0,0,1.5708);tube(p,alu,[[-2.3,.34,z],[-1.9,.28,z*.7],[-.8,.2,z*.3],[1,.22,z*.2]],.028)}
+p=part('Lantai sasis',[0,-.1,0]);B(p,black,1.95,.04,1.5,.08,.2,0);B(p,black,.5,.04,.9,2.05,.2,0);B(p,black,.9,.04,.9,-1.65,.45,0);
+p=part('Blok mesin',[.95,2.1,0]);B(p,black,.62,.34,.46,1.5,.52,0);for(let i=0;i<6;i++){Y(p,alu,.035,.07,1.25+i*.1,.72,0);tube(p,alu,[[1.25+i*.1,.7,.1],[1.25+i*.1,.74,.27],[1.3+i*.08,.55,.34]],.022)}B(p,red,.5,.03,.1,1.5,.71,-.13);
+p=part('Radiator',[3,.3,0]);B(p,black,.06,.34,.9,2.22,.47,0);for(let i=0;i<30;i++)B(p,alu,.07,.3,.006,2.22,.47,-.43+i*.0297);for(const y of[.31,.64])B(p,alu,.09,.035,.94,2.22,y,0);
+p=part('Aki',[1.5,1.7,-.8]);B(p,leather,.26,.2,.18,1.95,.6,-.45);Y(p,red,.022,.035,1.88,.72,-.45);Y(p,alu,.022,.035,2.02,.72,-.45);
+p=part('Tangki bensin',[-.7,-.02,-1.9]);const tk=add(p,new T.SphereGeometry(.3,20,14),black,-1,.33,0);tk.scale.set(.9,.45,1.7);Y(p,alu,.045,.04,-1,.48,.2);
+p=part('Jok belakang',[-.45,1.25,0]);B(p,leather,.46,.14,1.3,-.82,.5,0);for(const z of[-.44,0,.44]){B(p,leather,.13,.5,.41,-1.12,.8,z,0,0,.25);B(p,black,.09,.14,.2,-1.24,1.11,z);B(p,red,.012,.04,.04,-.585,.53,z+.15)}
+p=part('Dashboard',[.45,2.65,0]);B(p,leather,.28,.16,1.5,.72,.88,0);B(p,alu,.01,.012,1.45,.575,.87,0);for(const z of[-.66,-.08,.08,.66]){B(p,black,.02,.06,.12,.57,.91,z);for(const y of[.895,.925])B(p,alu,.022,.005,.11,.566,y,z)}
+B(p,black,.025,.13,.34,.58,1.02,-.13,0,.15);B(p,screen,.01,.1,.31,.564,1.02,-.13,0,.15);
+p=part('Panel instrumen',[-.1,3.05,-.45]);B(p,black,.03,.12,.32,.58,1.01,-.38);for(const d of[-.08,.08]){O(p,tail,.038,.004,.56,1.01,-.38+d,0,1.5708,0);B(p,white,.004,.035,.004,.557,1.02,-.38+d,d*9)}
+p=part('Setir',[-.55,2.5,-.65]);const w=new T.Group();w.position.set(.45,.88,-.37);w.rotation.z=-.2;p.add(w);O(w,leather,.165,.022,0,0,0,0,1.5708,0);Y(w,black,.058,.05,0,0,0,0,0,1.5708);for(const a of[0,3.14,4.71])B(w,black,.025,.03,.14,0,Math.sin(a)*.09,Math.cos(a)*.09,-a);B(w,red,.012,.035,.015,-.005,.165,0);
+p=part('Konsol tengah',[.1,1.95,0]);B(p,leather,.85,.22,.22,.15,.45,0);B(p,black,.5,.02,.19,.27,.57,0);B(p,alu,.04,.09,.04,.35,.62,.02,0,0,-.25);B(p,black,.07,.055,.055,.34,.68,.02);Y(p,alu,.04,.025,.18,.59,-.045);
+let sel=null,solo=false,spread=0,th=.9,ph=1.3,dist=10;
+const list=$('list');list.add(new Option('Pilih komponen ('+parts.length+')',''));parts.forEach((p,i)=>list.add(new Option(p.userData.n,i)));
+function pick(p){if(sel)sel.traverse(o=>{if(o.userData.m){o.material=o.userData.m;delete o.userData.m}});sel=p;
+if(p)p.traverse(o=>{if(o.isMesh){o.userData.m=o.material;o.material=o.material.clone();o.material.emissive.setHex(0x8a3a00)}});
+list.value=p?parts.indexOf(p):'';$('info').textContent=p?p.userData.n+(p.userData.t?' (terlepas)':' (terpasang)'):'Ketuk komponen untuk memilih';if(solo){if(p)parts.forEach(q=>q.visible=q===p);else iso()}}
+function toggle(){if(!sel)return;const u=sel.userData;const off=u.t||u.drag.length()>.05;u.t=off?0:1;u.drag.set(0,0,0);$('info').textContent=u.n+(u.t?' (terlepas)':' (terpasang)')}
+function iso(){solo=!solo&&!!sel;parts.forEach(p=>p.visible=!solo||p===sel);$('iso').textContent=solo?'Lihat semua':'Lihat sendiri'}
+list.onchange=()=>pick(parts[list.value]||null);$('tog').onclick=toggle;$('iso').onclick=iso;
+$('all').onclick=()=>{$('ex').value=100;spread=1;parts.forEach(p=>p.userData.t=0)};
+$('res').onclick=()=>{$('ex').value=0;spread=0;parts.forEach(p=>{p.userData.t=0;p.userData.drag.set(0,0,0)});if(solo)iso();pick(null)};
+$('ex').oninput=e=>spread=e.target.value/100;
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>[th,ph]=b.dataset.v.split(',').map(Number));
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{paint.color.set('#'+b.dataset.c).convertSRGBToLinear();pick(null)});
+const ray=new T.Raycaster(),el=R.domElement,pts=new Map();let down,drag,last=0,pinch=0;
+function cast(e){const r=el.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},C)}
+function hit(e){cast(e);for(const h of ray.intersectObjects(parts.filter(p=>p.visible),true)){let o=h.object;while(o&&!parts.includes(o))o=o.parent;if(o)return{p:o,pt:h.point}}}
+el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);pts.set(e.pointerId,e);down={x:e.clientX,y:e.clientY,moved:false};const h=hit(e);drag=null;pinch=0;
+if(h&&h.p===sel&&pts.size===1){const pl=new T.Plane().setFromNormalAndCoplanarPoint(C.getWorldDirection(V(0,0,0)),h.pt);drag={pl,from:h.pt,base:sel.userData.drag.clone()}}};
+el.onpointermove=e=>{const o=pts.get(e.pointerId);if(!o)return;pts.set(e.pointerId,e);if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>6)down.moved=true;
+if(pts.size>1){const[a,b]=[...pts.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(pinch)dist*=pinch/d;pinch=d;down.moved=true;drag=null}
+else if(drag){if(down.moved){cast(e);const q=ray.ray.intersectPlane(drag.pl,V(0,0,0));if(q)sel.userData.drag.copy(drag.base).add(q.sub(drag.from))}}
+else{th+=(e.clientX-o.clientX)*.007;ph=Math.max(.02,Math.min(1.62,ph-(e.clientY-o.clientY)*.007))}};
+el.onpointerup=el.onpointercancel=e=>{pts.delete(e.pointerId);if(e.type!=='pointerup')return;
+if(!down.moved){const h=hit(e),now=Date.now();if(h&&h.p===sel&&now-last<350)toggle();else pick(h?h.p:null);last=now}
+else if(drag){const u=sel.userData,at=u.off.clone().multiplyScalar(Math.max(u.t,spread)).add(u.drag);
+if(at.length()<.3){u.drag.copy(u.off).multiplyScalar(-spread);u.t=0;$('info').textContent=u.n+' terpasang kembali'}else $('info').textContent=u.n+' (terlepas)'}drag=null};
+el.addEventListener('wheel',e=>{e.preventDefault();dist*=1+Math.sign(e.deltaY)*.08},{passive:false});
+function size(){const w=box.clientWidth,h=box.clientHeight;R.setSize(w,h);C.aspect=w/h;C.updateProjectionMatrix()}new ResizeObserver(size).observe(box);
+const look=V(0,.7,0);
+(function loop(){requestAnimationFrame(loop);let far=spread;
+for(const p of parts){const u=p.userData,k=Math.max(u.t,spread);p.position.lerp(u.off.clone().multiplyScalar(k).add(u.drag),.14)}
+dist=Math.max(1.5,Math.min(30,dist));const d=dist*Math.max(1,1.25/C.aspect)*(solo?.55:1+far*.6);
+if(solo){new T.Box3().setFromObject(sel).getCenter(look)}else look.set(0,.7+far*.6,0);
+C.position.set(look.x+d*Math.sin(ph)*Math.sin(th),look.y+d*Math.cos(ph),look.z+d*Math.sin(ph)*Math.cos(th));C.lookAt(look);R.render(S,C)})();
+</script></body></html>
